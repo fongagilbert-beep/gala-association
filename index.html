@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>PERLES BANGOU — Gala 10 Octobre 2026</title>
+<title>Gestion Soirée Gala</title>
 <!-- Firebase SDK -->
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
@@ -207,7 +207,7 @@ body.is-authenticated #roleLoginBtns{display:none!important;}
 <div id="loginScreen">
   <div class="login-box">
     <div style="font-size:2.5rem;margin-bottom:.5rem" id="loginRoleEmoji">💃🕺</div>
-    <h2 id="headerNameLogin">PERLES BANGOU</h2>
+    <h2 id="headerNameLogin">GALA ASSOCIATION</h2>
     <div id="loginRoleBadge" style="display:inline-flex;align-items:center;gap:.4rem;margin:.5rem 0 .9rem;padding:.35rem 1rem;border-radius:20px;font-size:.82rem;font-weight:600;background:rgba(0,0,0,.3);border:1px solid rgba(255,255,255,.1);color:#94a3b8">
       🔐 Sélectionnez un rôle
     </div>
@@ -227,7 +227,7 @@ body.is-authenticated #roleLoginBtns{display:none!important;}
 
 <header>
   <div style="font-size:.62rem;letter-spacing:3px;color:#94a3b8;margin-bottom:.3rem">ASSOCIATION</div>
-  <h1 id="headerName">💃🕺 PERLES BANGOU 💃🕺</h1>
+  <h1 id="headerName">💃🕺 GALA ASSOCIATION 💃🕺</h1>
   <p id="headerInfo">Soirée de Gala &bull; 10 Octobre 2026 &bull; 14 rue de la pointe, 93130 Noisy-Le-Sec</p>
   <p style="font-size:.6rem;color:#4a5568;margin-top:.4rem;letter-spacing:.5px">
     Développé par <strong style="color:#64748b">G. FONGA</strong> &bull;
@@ -316,7 +316,7 @@ body.is-authenticated #roleLoginBtns{display:none!important;}
     <div style="display:grid;gap:.9rem">
       <div>
         <label style="font-size:.78rem;color:#94a3b8;display:block;margin-bottom:.35rem">🏛️ Nom de l'association</label>
-        <input id="evAssociationName" type="text" placeholder="Ex : PERLES BANGOU"
+        <input id="evAssociationName" type="text" placeholder="Ex : NOM DE L'ASSOCIATION"
           style="width:100%;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.15);border-radius:8px;padding:.6rem .9rem;color:var(--text);font-size:.88rem">
       </div>
       <div>
@@ -435,7 +435,7 @@ body.is-authenticated #roleLoginBtns{display:none!important;}
 <!-- PLAN DE SALLE -->
 <div id="plan" class="section">
   <div class="card">
-    <h2>🗺️ Plan de salle — Soirée Gala PERLES BANGOU</h2>
+    <h2>🗺️ Plan de salle — Soirée Gala <span class="assocNameTxt">GALA ASSOCIATION</span></h2>
     <div class="legend">
       <div class="legend-item"><div class="legend-dot" style="background:#8B0000"></div>Prestige</div>
       <div class="legend-item"><div class="legend-dot" style="background:#B8860B"></div>Privilège</div>
@@ -531,7 +531,7 @@ body.is-authenticated #roleLoginBtns{display:none!important;}
 <!-- BILAN -->
 <div id="bilan" class="section">
   <div class="card">
-    <h2>💰 Bilan Financier — Soirée Gala PERLES BANGOU</h2>
+    <h2>💰 Bilan Financier — Soirée Gala <span class="assocNameTxt">GALA ASSOCIATION</span></h2>
     <p style="font-size:.76rem;color:#94a3b8;margin-bottom:1.3rem">10 Octobre 2026 &bull; 14 rue de la pointe, 93130 Noisy-Le-Sec</p>
     <div class="bilan-grid">
       <div><h3 style="color:var(--accent);margin-bottom:.85rem">🎪 Recettes des places</h3><div id="tableRevenue"></div></div>
@@ -1154,6 +1154,9 @@ function renderHeader() {
   document.getElementById('headerInfo').innerHTML =
     'Soirée de Gala &bull; ' + ev.eventDate + ' &bull; ' + ev.address;
   document.title = ev.associationName + ' — Gala ' + ev.eventDate;
+  const nm = ev.associationName.toUpperCase();
+  const lg = document.getElementById('headerNameLogin'); if (lg) lg.textContent = nm;
+  document.querySelectorAll('.assocNameTxt').forEach(el => el.textContent = nm);
 }
 
 // ══════════════════════════════════════════════════════════════
@@ -2695,6 +2698,9 @@ function stopDataListener() {
 }
 
 if (FIREBASE_READY) {
+  // Afficher tout de suite le nom de l'association mémorisé sur cet appareil
+  try { const c = JSON.parse(localStorage.getItem(LS_KEY) || 'null'); if (c && c.event) D.event = {...defaultEvent(), ...c.event}; } catch(e) {}
+  renderHeader();
   // Indicateur réseau : utile dans une salle où le Wi-Fi / la 4G est instable
   const netBadge = document.createElement('div');
   netBadge.id = 'netBadge';
