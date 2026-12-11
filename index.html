@@ -612,7 +612,7 @@ body.is-authenticated #roleLoginBtns{display:none!important;}
     <!-- Boissons incluses — éditable directement -->
     <div id="modalDrinksWrap" style="margin-bottom:.85rem;background:rgba(72,187,120,.08);border:1px solid rgba(72,187,120,.3);border-radius:8px;padding:.65rem">
       <label style="font-size:.85rem;color:#48bb78;font-weight:700;display:block;margin-bottom:.55rem">🍷 Boissons incluses dans le prix (modifiables)</label>
-      <div id="modalDrinksList" style="background:rgba(15,52,96,.6);border:1px solid rgba(72,187,120,.2);border-radius:6px;padding:.5rem;max-height:150px;overflow-y:auto"></div>
+      <div id="modalDrinksList"></div>
     </div>
     <div class="toggle-wrap">
       <label class="toggle-switch">
@@ -1343,8 +1343,19 @@ function renderDrinksConfig() {
   html += `</tbody><tfoot><tr><td style="padding:.6rem .5rem;font-size:.74rem;color:#94a3b8">Mettre à jour les tables existantes</td>`;
   for (const c of cats) { const n = tablesOf(c).length;
     html += `<td style="padding:.5rem .25rem;text-align:center">${canEdit && n ? `<button class="btn btn-ghost btn-sm" style="font-size:.7rem;padding:.25rem .5rem" onclick="applyDrinksToCategory('${c}')">Appliquer</button>` : ''}</td>`; }
-  html += `<td></td></tr></tfoot></table>`;
-  box.innerHTML = drinks.length ? html : '<p style="color:#94a3b8;font-size:.8rem">Ajoutez d\'abord des boissons dans l\'onglet Ventes.</p>';
+  html += `<td></td></tr>`;
+  if (canEdit) html += `<tr><td colspan="${cats.length + 2}" style="padding:.7rem .5rem;border-top:1px solid rgba(212,175,55,.2)">
+    <div style="display:flex;flex-wrap:wrap;gap:.4rem;align-items:center"><span style="font-size:.78rem;color:#94a3b8">➕ Nouvelle boisson :</span>
+    <input type="text" id="cfgNewDrinkName" placeholder="Nom (ex. Malta Guinness)" style="padding:.3rem .45rem;border-radius:5px;background:rgba(255,255,255,.06);border:1px solid rgba(212,175,55,.3);color:#e2e8f0;font-size:.8rem;min-width:180px" onkeypress="if(event.key==='Enter')addDrinkFromConfig()">
+    <input type="number" id="cfgNewDrinkPrice" placeholder="Prix €" min="0" step="0.5" style="width:80px;padding:.3rem .45rem;border-radius:5px;background:rgba(255,255,255,.06);border:1px solid rgba(212,175,55,.3);color:#e2e8f0;font-size:.8rem">
+    <button class="btn btn-primary btn-sm" onclick="addDrinkFromConfig()">Ajouter</button></div></td></tr>`;
+  html += `</tfoot></table>`;
+  box.innerHTML = html;
+}
+
+function goDrinksConfig() {
+  showSection('config');
+  setTimeout(() => document.getElementById('drinksConfigContainer')?.scrollIntoView({behavior:'smooth', block:'center'}), 60);
 }
 
 function setDefaultDrink(cat, productId, value) {
@@ -1564,7 +1575,7 @@ function renderPlan() {
     const nbPlaces = tbs.reduce((s,t)=>s+t.capacity,0);
     html+=`<div class="category-section">
       <div class="category-label">${cfg.emoji} ${cfg.label.toUpperCase()} — ${eur(D.config[cat].price)} par ${cfg.isFauteuil?'fauteuil':'table'} — ${tbs.length} ${cfg.isFauteuil?'fauteuil(s)':'table(s)'} · ${nbPlaces} place(s)</div>
-      ${(()=>{ const l=getDefaultDrinks(cat); return l.length ? `<div style="display:flex;flex-wrap:wrap;gap:.35rem;align-items:center;margin:.15rem 0 .55rem"><span style="font-size:.72rem;color:#94a3b8">🍾 Inclus par ${cfg.isFauteuil?'fauteuil':'table'} :</span>${l.map(d=>`<span style="font-size:.74rem;font-weight:600;color:#48bb78;background:rgba(72,187,120,.14);border:1px solid rgba(72,187,120,.4);border-radius:20px;padding:.12rem .55rem">${d.qty} × ${esc(D.products[d.productId]?.name||d.productId)}</span>`).join('')}</div>` : ''; })()}
+      ${(()=>{ const l=getDefaultDrinks(cat); const ed=canWrite('config'); return `<div style="display:flex;flex-wrap:wrap;gap:.35rem;align-items:center;margin:.15rem 0 .55rem"><span style="font-size:.72rem;color:#94a3b8">🍾 Inclus par ${cfg.isFauteuil?'fauteuil':'table'} :</span>${l.length ? l.map(d=>`<span style="font-size:.74rem;font-weight:600;color:#48bb78;background:rgba(72,187,120,.14);border:1px solid rgba(72,187,120,.4);border-radius:20px;padding:.12rem .55rem">${d.qty} × ${esc(D.products[d.productId]?.name||d.productId)}</span>`).join('') : '<span style="font-size:.72rem;color:#64748b">aucune boisson</span>'}${ed ? `<button onclick="goDrinksConfig()" style="background:none;border:1px dashed rgba(72,187,120,.5);color:#48bb78;border-radius:20px;padding:.1rem .55rem;font-size:.72rem;cursor:pointer">✏️ Modifier pour la catégorie</button>` : ''}</div>`; })()}
       <div class="tables-row">`;
     for(const t of tbs){
       const p=pctFill(t);
@@ -1591,7 +1602,7 @@ function renderPlan() {
                  title="Clic : gérer les invités | Double-clic : renommer">
           <span class="rename-hint">✏️</span>
           <div class="cell-name">${esc(displayN)}</div>
-          <div class="cell-sub">${t.guests.length}/${t.capacity} ${t.paid?'✅':''}</div>
+          <div class="cell-sub">${t.guests.length}/${t.capacity} ${t.paid?'✅':''}${JSON.stringify(_drinkList(t.includedDrinks))!==JSON.stringify(getDefaultDrinks(cat))?' <span title="Boissons propres à cette table">🍾</span>':''}</div>
           <div class="fill-bar"><div class="fill-bar-inner" style="width:${p}%;background:${p===100?'rgba(255,255,255,.7)':'rgba(255,255,255,.4)'}"></div></div>
           ${!t.customName?'<div style="font-size:.55rem;opacity:.4;margin-top:.1rem">✏️ double-clic</div>':''}
         </div>`;
@@ -1712,34 +1723,76 @@ function renderGuests(t){
       <button class="btn-remove" onclick="rmGuest(${i})">✕</button>
     </div>`).join('');
 }
-function updateTableDrink(productId){
-  if(!currentTable) return;
-  const t=D.tables[currentTable];
-  const qty = parseInt(document.getElementById(`drinkInput-${productId}`).value) || 0;
-  if(qty > 0){
-    const existing = t.includedDrinks.find(d=>d.productId===productId);
-    if(existing) existing.qty = qty;
-    else t.includedDrinks.push({productId, qty});
-  } else {
-    t.includedDrinks = t.includedDrinks.filter(d=>d.productId!==productId);
-  }
-}
 function renderIncludedDrinks(t){
   const div=document.getElementById('modalDrinksList');
-  const allDrinks = Object.values(D.products).filter(p=>p.category==='boisson');
-  const html = allDrinks.map(p=>{
-    const qty = t.includedDrinks?.find(d=>d.productId===p.id)?.qty || 0;
-    return `<div style="display:flex;align-items:center;gap:.4rem;padding:.35rem;border-bottom:1px solid rgba(72,187,120,.15)">
-      <label style="flex:1;font-size:.8rem;color:#e2e8f0">${esc(p.name)}</label>
-      <div style="display:flex;align-items:center;gap:.25rem">
-        <input type="number" id="drinkInput-${p.id}" value="${qty}" min="0" max="20"
-          style="width:45px;padding:.2rem;background:rgba(255,255,255,.06);border:1px solid rgba(72,187,120,.4);border-radius:4px;color:#48bb78;font-size:.8rem;text-align:center;font-weight:600"
-          onchange="updateTableDrink('${p.id}')">
-        <span style="font-size:.75rem;color:#94a3b8">×</span>
-      </div>
-    </div>`;
-  }).join('');
-  div.innerHTML = html || '<p style="color:#94a3b8;padding:.3rem">Aucune boisson disponible</p>';
+  const list=_drinkList(t.includedDrinks);
+  const allDrinks=Object.values(D.products).filter(p=>p.category==='boisson');
+  const inp='padding:.3rem;background:rgba(255,255,255,.06);border:1px solid rgba(72,187,120,.4);border-radius:5px;color:#e2e8f0;font-size:.8rem';
+  let html='';
+  if(list.length){
+    html+=list.map(d=>{const p=D.products[d.productId]; return `<div style="display:flex;align-items:center;gap:.4rem;padding:.3rem .2rem;border-bottom:1px solid rgba(72,187,120,.15)">
+      <span style="flex:1;font-size:.84rem;color:#e2e8f0;font-weight:600">${esc(p?p.name:d.productId)}</span>
+      <input type="number" min="0" max="50" value="${d.qty}" aria-label="Quantité ${esc(p?p.name:'')}" onchange="tblDrinkQty('${d.productId}',this.value)" style="${inp};width:52px;text-align:center;color:#48bb78;font-weight:700">
+      <button onclick="tblDrinkQty('${d.productId}',0)" title="Retirer" style="background:none;border:none;color:#fc8181;cursor:pointer;font-size:.85rem">✕</button></div>`;}).join('');
+  } else html+='<p style="color:#94a3b8;font-size:.78rem;padding:.3rem 0">Aucune boisson incluse pour cette table.</p>';
+  const avail=allDrinks.filter(p=>!list.some(d=>d.productId===p.id));
+  html+=`<div style="display:flex;flex-wrap:wrap;gap:.35rem;align-items:center;margin-top:.55rem">
+    <select id="tblDrinkSel" onchange="document.getElementById('tblDrinkNewWrap').style.display=this.value==='__new'?'flex':'none'" style="${inp};flex:1;min-width:140px">
+      <option value="">➕ Ajouter une boisson…</option>
+      ${avail.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('')}
+      <option value="__new">Autre boisson (nouvelle)…</option>
+    </select>
+    <input type="number" id="tblDrinkQtyNew" min="1" max="50" value="1" aria-label="Quantité" style="${inp};width:52px;text-align:center">
+    <button class="btn btn-success btn-sm" onclick="tblDrinkAdd()">Ajouter</button>
+  </div>
+  <div id="tblDrinkNewWrap" style="display:none;gap:.35rem;margin-top:.35rem;flex-wrap:wrap">
+    <input type="text" id="tblDrinkNewName" placeholder="Nom de la boisson" style="${inp};flex:2;min-width:140px">
+    <input type="number" id="tblDrinkNewPrice" placeholder="Prix €" min="0" step="0.5" style="${inp};width:80px">
+  </div>
+  <div style="margin-top:.5rem;text-align:right"><button onclick="tblDrinkReset()" style="background:none;border:none;color:#94a3b8;cursor:pointer;font-size:.72rem;text-decoration:underline">Reprendre les boissons de la catégorie ${esc(CATS[t.category].label)}</button></div>`;
+  div.innerHTML=html;
+}
+function _curTable(){ return currentTable ? D.tables[currentTable] : null; }
+function tblDrinkQty(productId, value){
+  const t=_curTable(); if(!t) return;
+  const qty=Math.max(0,parseInt(value)||0);
+  const list=_drinkList(t.includedDrinks).filter(d=>d.productId!==productId);
+  if(qty>0){ const i=_drinkList(t.includedDrinks).findIndex(d=>d.productId===productId); i>=0?list.splice(i,0,{productId,qty}):list.push({productId,qty}); }
+  t.includedDrinks=list; save(); renderIncludedDrinks(t);
+}
+function tblDrinkAdd(){
+  const t=_curTable(); if(!t) return;
+  let id=document.getElementById('tblDrinkSel').value;
+  const qty=Math.max(1,parseInt(document.getElementById('tblDrinkQtyNew').value)||1);
+  if(!id){ notify('Choisissez une boisson','err'); return; }
+  if(id==='__new'){
+    if(!canWrite('config')){ notify('🔒 Seul un responsable peut créer une boisson','err'); return; }
+    const name=document.getElementById('tblDrinkNewName').value.trim();
+    const price=parseFloat(document.getElementById('tblDrinkNewPrice').value)||0;
+    if(!name){ notify('Entrez le nom de la nouvelle boisson','err'); return; }
+    id=_newDrink(name,price);
+  }
+  t.includedDrinks=[..._drinkList(t.includedDrinks).filter(d=>d.productId!==id),{productId:id,qty}];
+  logAction('Gestion tables',`Boisson incluse ${tblName(t)} : ${D.products[id].name} × ${qty}`,'add');
+  save(); renderIncludedDrinks(t); notify(`✅ ${D.products[id].name} × ${qty} ajouté à ${tblName(t)}`);
+}
+function tblDrinkReset(){
+  const t=_curTable(); if(!t) return;
+  t.includedDrinks=getDefaultDrinks(t.category); save(); renderIncludedDrinks(t);
+  notify(`✅ ${tblName(t)} : boissons de la catégorie reprises`);
+}
+function _newDrink(name, price){
+  const id=name.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')+'-'+Date.now().toString(36);
+  D.products[id]={id,name,price,stock:0,sold:0,category:'boisson'};
+  logAction('Produits','Boisson ajoutée : '+name,'add');
+  return id;
+}
+function addDrinkFromConfig(){
+  if(!canWrite('config')){ notify('🔒 Accès insuffisant','err'); return; }
+  const name=document.getElementById('cfgNewDrinkName').value.trim();
+  const price=parseFloat(document.getElementById('cfgNewDrinkPrice').value)||0;
+  if(!name){ notify('Entrez le nom de la boisson','err'); return; }
+  _newDrink(name,price); save(); renderDrinksConfig(); notify(`✅ ${name} ajoutée : indiquez maintenant ses quantités`);
 }
 function updatePaidLabel(){
   document.getElementById('paidLabel').textContent=document.getElementById('tablePaid').checked?'✅ Table réglée':'⏳ Table non réglée';
