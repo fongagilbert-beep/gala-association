@@ -4,6 +4,14 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Gestion Soirée Gala</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<meta name="theme-color" content="#1a1a2e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Gala">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <!-- Firebase SDK -->
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
@@ -176,6 +184,10 @@ body.is-superadmin .reset-access{display:flex!important;}
 body.role-responsable .reset-access{display:flex!important;}
 /* Badge lecture : caché toujours */
 #readOnlyBadge{display:none!important;}
+.excel-access{display:none!important;}
+body.is-superadmin .excel-access,body.role-responsable .excel-access,body.role-comptable .excel-access{display:inline-flex!important;}
+@keyframes bootspin{to{transform:rotate(360deg)}}
+body:not(.booted) #roleLoginBtns{visibility:hidden;}
 /* Boutons rôle dans nav */
 .role-login-btn{background:rgba(255,255,255,.05);border:1px solid var(--rc,.5);border-radius:6px;color:var(--rc,#94a3b8);cursor:pointer;font-size:.72rem;padding:.32rem .62rem;white-space:nowrap;transition:all .2s;}
 .role-login-btn:hover{background:rgba(255,255,255,.12);}
@@ -215,7 +227,10 @@ body.is-authenticated #roleLoginBtns{display:none!important;}
     <input type="password" class="login-input" id="loginPassword" placeholder="Mot de passe" autocomplete="current-password" onkeypress="if(event.key==='Enter')login()">
     <button class="login-btn" onclick="login()">Se connecter</button>
     <div id="loginError"></div>
-    <button onclick="hideLogin()" style="margin-top:.8rem;background:none;border:none;color:#94a3b8;font-size:.8rem;cursor:pointer;text-decoration:underline">Continuer en mode lecture →</button>
+    <div style="display:flex;justify-content:space-between;gap:.5rem;margin-top:.8rem">
+      <button onclick="document.getElementById('loginScreen').classList.remove('open')" style="background:none;border:none;color:#94a3b8;font-size:.8rem;cursor:pointer;text-decoration:underline">← Retour</button>
+      <button onclick="forgotPassword()" style="background:none;border:none;color:#d4af37;font-size:.8rem;cursor:pointer;text-decoration:underline">Mot de passe oublié ?</button>
+    </div>
   </div>
 </div>
 
@@ -239,6 +254,7 @@ body.is-authenticated #roleLoginBtns{display:none!important;}
   <button class="nav-tab" data-section="config" onclick="showSection('config')">⚙️ Configuration</button>
   <button class="nav-tab" data-section="plan" onclick="showSection('plan')">🗺️ Plan de salle</button>
   <button class="nav-tab" data-section="gestion" onclick="showSection('gestion')">👥 Gestion tables</button>
+  <button class="nav-tab" data-section="accueil" onclick="showSection('accueil')">🚪 Accueil</button>
   <button class="nav-tab" data-section="produits" onclick="showSection('produits')">🥂 Ventes</button>
   <button class="nav-tab" data-section="statistiques" onclick="showSection('statistiques')">📈 Statistiques</button>
   <button class="nav-tab" data-section="bilan" onclick="showSection('bilan')">💰 Bilan</button>
@@ -252,12 +268,28 @@ body.is-authenticated #roleLoginBtns{display:none!important;}
   </div>
 </nav>
 
+<!-- ÉCRAN DE DÉMARRAGE : affiché le temps de vérifier la session (évite le flash de l'accueil) -->
+<div id="bootScreen" class="section active">
+  <div style="max-width:420px;margin:5rem auto;text-align:center;padding:0 1rem">
+    <div style="font-size:2.6rem;margin-bottom:1rem">💃🕺</div>
+    <div class="boot-spinner" style="width:34px;height:34px;margin:0 auto 1rem;border:3px solid rgba(212,175,55,.25);border-top-color:var(--accent);border-radius:50%;animation:bootspin .9s linear infinite"></div>
+    <p id="bootText" style="color:#94a3b8;font-size:.9rem">Ouverture de l'application…</p>
+  </div>
+</div>
+
 <!-- ÉCRAN D'ACCUEIL (non connecté) -->
-<div id="welcome" class="section active">
+<div id="welcome" class="section">
   <div style="max-width:700px;margin:3rem auto;text-align:center;padding:0 1rem">
     <div style="font-size:3.5rem;margin-bottom:1rem">💃🕺</div>
     <h2 style="color:var(--accent);font-size:1.6rem;letter-spacing:2px;margin-bottom:.6rem">GESTION SOIRÉE GALA</h2>
-    <p style="color:#94a3b8;font-size:.9rem;margin-bottom:2.5rem">Connectez-vous avec votre rôle pour accéder à l'application</p>
+    <p id="welcomeHint" style="color:#94a3b8;font-size:.9rem;margin-bottom:2.5rem">Connectez-vous avec votre rôle pour accéder à l'application</p>
+    <div id="welcomeSession" style="display:none;margin:-1.2rem auto 2rem;max-width:520px;background:rgba(72,187,120,.1);border:1px solid rgba(72,187,120,.4);border-radius:12px;padding:1rem 1.2rem">
+      <p style="color:#e2e8f0;font-size:.9rem;margin-bottom:.8rem">✅ Vous êtes connecté : <strong id="welcomeSessionWho"></strong></p>
+      <div style="display:flex;gap:.6rem;justify-content:center;flex-wrap:wrap">
+        <button class="btn btn-success" onclick="enterApp()">Accéder à l'application</button>
+        <button class="btn btn-ghost" onclick="logout()">Changer de compte</button>
+      </div>
+    </div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:1rem;margin-bottom:2rem">
       <div onclick="showLogin('membre')" style="cursor:pointer;background:rgba(167,139,250,.1);border:1px solid rgba(167,139,250,.3);border-radius:14px;padding:1.4rem .8rem;transition:all .2s" onmouseover="this.style.background='rgba(167,139,250,.2)'" onmouseout="this.style.background='rgba(167,139,250,.1)'">
         <div style="font-size:2rem;margin-bottom:.5rem">👤</div>
@@ -299,7 +331,8 @@ body.is-authenticated #roleLoginBtns{display:none!important;}
       <button class="btn btn-ghost" onclick="showSection('plan')">🗺️ Plan de salle</button>
       <button class="btn btn-ghost ventes-access" onclick="showSection('produits')">🥂 Ventes</button>
       <button class="btn btn-ghost" onclick="window.print()">🖨️ Imprimer</button>
-      <button class="btn btn-ghost superadmin-only" onclick="exportData()">💾 Exporter</button>
+      <button class="btn btn-ghost excel-access" onclick="exportExcel()">📊 Exporter Excel</button>
+      <button class="btn btn-ghost superadmin-only" onclick="exportData()">💾 Sauvegarde</button>
       <button class="btn reset-access" style="background:rgba(252,129,129,.12);color:var(--danger);border:1px solid rgba(252,129,129,.25)" onclick="confirmReset()">🔄 Réinitialiser</button>
     </div>
   </div>
@@ -442,6 +475,21 @@ body.is-authenticated #roleLoginBtns{display:none!important;}
   </div>
 </div>
 
+<!-- ACCUEIL DES INVITÉS (jour J) -->
+<div id="accueil" class="section">
+  <div class="stats-grid" id="accueilStats"></div>
+  <div class="card">
+    <h2>🚪 Accueil des invités</h2>
+    <input type="text" class="search-bar" id="accueilSearch" placeholder="🔍 Nom de l'invité ou de la table…" oninput="renderAccueil()">
+    <div class="sub-tabs" id="accueilTabs">
+      <button class="sub-tab active" onclick="accueilFilter='attendus';document.querySelectorAll('#accueilTabs .sub-tab').forEach(b=>b.classList.remove('active'));this.classList.add('active');renderAccueil()">Attendus</button>
+      <button class="sub-tab" onclick="accueilFilter='arrives';document.querySelectorAll('#accueilTabs .sub-tab').forEach(b=>b.classList.remove('active'));this.classList.add('active');renderAccueil()">Arrivés</button>
+      <button class="sub-tab" onclick="accueilFilter='tous';document.querySelectorAll('#accueilTabs .sub-tab').forEach(b=>b.classList.remove('active'));this.classList.add('active');renderAccueil()">Tous</button>
+    </div>
+    <div id="accueilList"></div>
+  </div>
+</div>
+
 <!-- GESTION -->
 <div id="gestion" class="section">
   <div class="card">
@@ -546,6 +594,7 @@ body.is-authenticated #roleLoginBtns{display:none!important;}
   </div>
   <div style="text-align:right;margin-top:.7rem">
     <button class="btn btn-primary" onclick="window.print()">🖨️ Imprimer le bilan</button>
+    <button class="btn btn-ghost excel-access" onclick="exportExcel()">📊 Exporter Excel</button>
   </div>
 </div>
 
@@ -614,12 +663,9 @@ body.is-authenticated #roleLoginBtns{display:none!important;}
       <label style="font-size:.85rem;color:#48bb78;font-weight:700;display:block;margin-bottom:.55rem">🍷 Boissons incluses dans le prix (modifiables)</label>
       <div id="modalDrinksList"></div>
     </div>
-    <div class="toggle-wrap">
-      <label class="toggle-switch">
-        <input type="checkbox" id="tablePaid" onchange="updatePaidLabel()">
-        <span class="toggle-slider"></span>
-      </label>
-      <span id="paidLabel">Table non réglée</span>
+    <div id="modalPayWrap" style="margin-bottom:.85rem;background:rgba(212,175,55,.07);border:1px solid rgba(212,175,55,.3);border-radius:8px;padding:.65rem">
+      <label style="font-size:.85rem;color:var(--accent);font-weight:700;display:block;margin-bottom:.45rem">💶 Paiements</label>
+      <div id="modalPayList"></div>
     </div>
     <p style="font-size:.8rem;color:#94a3b8;margin-bottom:.38rem">Liste des invités :</p>
     <div class="guest-list" id="guestList"></div>
@@ -769,7 +815,7 @@ function mkTables(cfg) {
         id, name:defaultName, customName:'', category:cat,
         price:c.price,
         capacity: isFauteuil ? c.capacity : c.capacity,  // individuel pour fauteuils
-        guests:[], paid:false, notes:'',
+        guests:[], paid:false, notes:'', payments:[], arrived:[],
         includedDrinks  // Boissons comprises dans le prix
       };
     }
@@ -936,6 +982,7 @@ function cleanupExcessGuests() {
       corrected.push(`${tblName(t)} : ${t.guests.length}/${t.capacity} invités → limité à ${t.capacity}`);
       // Garder uniquement les N premiers invités (capacity)
       t.guests = t.guests.slice(0, t.capacity);
+      t.arrived = arrivedList(t);
     }
   }
   if(corrected.length > 0) {
@@ -957,6 +1004,9 @@ function applyRemoteData(p) {
       if(!Array.isArray(t.guests)) t.guests = [];
       if(typeof t.paid !== 'boolean') t.paid = false;
       t.includedDrinks = _drinkList(t.includedDrinks);
+      t.payments = payList(t);
+      t.arrived = arrivedList(t);
+      if (t.payments.length) t.paid = isPaid(t);
     }
     // MIGRATION : Nettoyer les invités en excès (correction du bug d'incohérence)
     cleanupExcessGuests();
@@ -1008,6 +1058,18 @@ function login() {
     });
 }
 
+function forgotPassword() {
+  const email = document.getElementById('loginEmail').value.trim();
+  const errEl = document.getElementById('loginError');
+  if (!email) { errEl.textContent = 'Saisissez d\'abord votre adresse e-mail ci-dessus.'; return; }
+  if (!FIREBASE_READY) return;
+  fbAuth.languageCode = 'fr';
+  errEl.textContent = 'Envoi en cours…';
+  fbAuth.sendPasswordResetEmail(email)
+    .then(() => { errEl.style.color = '#48bb78'; errEl.textContent = '✉️ Si ce compte existe, un e-mail de réinitialisation vient d\'être envoyé à ' + email + '. Pensez à regarder dans les courriers indésirables.'; setTimeout(() => errEl.style.color = '', 12000); })
+    .catch(e => { errEl.textContent = e.code === 'auth/invalid-email' ? 'Adresse e-mail invalide.' : (e.code === 'auth/too-many-requests' ? 'Trop de demandes. Réessayez plus tard.' : 'Envoi impossible. Vérifiez l\'adresse.'); });
+}
+
 function logout() {
   if (FIREBASE_READY) fbAuth.signOut();
   else hideLogin();
@@ -1022,6 +1084,8 @@ function hideLogin() {
 let _targetRole = null;
 
 function showLogin(role) {
+  // Déjà connecté avec ce rôle : on entre directement
+  if (currentRole && role && role === currentRole) { enterApp(); return; }
   _targetRole = role || null;
   const r = ROLES[role] || null;
   const badge = document.getElementById('loginRoleBadge');
@@ -1045,7 +1109,7 @@ function showLogin(role) {
 // ══════════════════════════════════════════════════════════════
 // NAVIGATION
 // ══════════════════════════════════════════════════════════════
-const SECS = ['dashboard','config','plan','gestion','produits','statistiques','bilan','journaux'];
+const SECS = ['dashboard','config','plan','gestion','accueil','produits','statistiques','bilan','journaux'];
 function showSection(id) {
   // Garde-fou rôle membre : tableau de bord uniquement
   if (currentRole === 'membre' && id !== 'dashboard') {
@@ -1069,6 +1133,7 @@ function updateNavTabs() {
     'produits':     ['vendeur','responsable','superadmin'],
     'statistiques': ['vendeur','comptable','responsable','superadmin'],
     'bilan':        ['vendeur','comptable','responsable','superadmin'],
+    'accueil':      ['responsable','superadmin'],
     'journaux':     ['responsable','superadmin']
   };
   document.querySelectorAll('.nav-tab').forEach(btn => {
@@ -1081,7 +1146,7 @@ function updateNavTabs() {
 function render(id) {
   ({dashboard:renderDashboard,config:renderConfig,plan:renderPlan,
     gestion:renderGestion,produits:renderProduits,statistiques:renderStats,bilan:renderBilan,
-    journaux:renderJournaux})[id]?.();
+    accueil:renderAccueil,journaux:renderJournaux})[id]?.();
 }
 
 // ══════════════════════════════════════════════════════════════
@@ -1093,6 +1158,23 @@ const tblName = t => t.customName || t.name;
 // Échappe le texte saisi par les utilisateurs avant de l'insérer dans la page
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const tblNameH = t => esc(tblName(t));
+// ── Paiements (acomptes) ──
+const PAY_MODES = ['Espèces','Virement','Mobile money','Chèque','Carte bancaire','Non précisé'];
+const payList = t => (Array.isArray(t.payments) ? t.payments : Object.values(t.payments || {})).filter(x => x && Number(x.amount) > 0);
+const paidAmt = t => { const l = payList(t); return l.length ? l.reduce((s, x) => s + Number(x.amount), 0) : (t.paid ? t.price : 0); };
+const dueAmt  = t => Math.max(0, t.price - paidAmt(t));
+const isPaid  = t => t.price > 0 ? paidAmt(t) >= t.price : !!t.paid;
+// ── Arrivées ──
+const arrivedList = t => t.guests.map((_, i) => !!((Array.isArray(t.arrived) ? t.arrived : Object.values(t.arrived || {}))[i]));
+// ── Boissons réservées aux tables occupées ou payées ──
+function reservedQty(productId) {
+  let n = 0;
+  for (const t of Object.values(D.tables)) {
+    if (!(t.guests.length || paidAmt(t) > 0)) continue;
+    n += (_drinkList(t.includedDrinks).find(d => d.productId === productId)?.qty || 0);
+  }
+  return n;
+}
 function notify(msg,type='ok') {
   const el=document.getElementById('notification');
   el.textContent=msg; el.style.borderColor=type==='ok'?'var(--accent)':'var(--danger)';
@@ -1116,10 +1198,12 @@ function renderDashboard() {
   const gu=ts.reduce((s,t)=>s+t.guests.length,0);
   const fillP=cap>0?Math.round(gu/cap*100):0;
   const revExp=ts.reduce((s,t)=>s+t.price,0);
-  const revPaid=ts.filter(t=>t.paid).reduce((s,t)=>s+t.price,0);
-  const paid=ts.filter(t=>t.paid).length;
+  const revPaid=ts.reduce((s,t)=>s+paidAmt(t),0);
+  const paid=ts.filter(isPaid).length;
+  const arr=ts.reduce((s,t)=>s+arrivedList(t).filter(Boolean).length,0);
   document.getElementById('dashboardStats').innerHTML=`
     <div class="stat-card"><div class="value">${gu}</div><div class="label">Invités enregistrés</div></div>
+    <div class="stat-card"><div class="value">${arr}/${gu}</div><div class="label">Invités arrivés</div></div>
     <div class="stat-card"><div class="value">${fillP}%</div><div class="label">Taux de remplissage</div></div>
     <div class="stat-card"><div class="value">${eur(revPaid)}</div><div class="label">Recettes encaissées</div></div>
     <div class="stat-card"><div class="value">${eur(revExp)}</div><div class="label">CA potentiel total</div></div>
@@ -1620,12 +1704,53 @@ function renderGestion() { renderTablesBody(); }
 function togglePaid(id) {
   if (!canWrite('gestion')) { notify('🔒 Accès insuffisant pour modifier le paiement'); return; }
   const t = D.tables[id];
-  t.paid = !t.paid;
-  logAction('Gestion tables', 'Paiement basculé : '+tblName(t), 'edit', t.price);
-  save();
-  renderTablesBody();
-  notify(t.paid ? `✅ ${tblName(t)} marquée réglée` : `⏳ ${tblName(t)} marquée en attente`);
+  if (!isPaid(t)) {
+    const due = dueAmt(t);
+    t.payments = [...payList(t), {amount: due, mode: 'Non précisé', ts: Date.now(), by: (FIREBASE_READY && fbAuth.currentUser) ? fbAuth.currentUser.email : 'local'}];
+    t.paid = isPaid(t);
+    logAction('Gestion tables', `Paiement ${tblName(t)} : solde ${eur(due)}`, 'add', due);
+  } else {
+    if (!confirm(`Annuler tous les paiements de ${tblName(t)} (${eur(paidAmt(t))}) ?`)) return;
+    const was = paidAmt(t);
+    t.payments = []; t.paid = false;
+    logAction('Gestion tables', `Paiements annulés : ${tblName(t)}`, 'remove', -was);
+  }
+  save(); renderTablesBody(); renderDashboard();
+  notify(isPaid(t) ? `✅ ${tblName(t)} réglée` : `⏳ ${tblName(t)} en attente`);
 }
+let accueilFilter='attendus';
+function renderAccueil(){
+  const box=document.getElementById('accueilList'); if(!box) return;
+  const q=(document.getElementById('accueilSearch')?.value||'').toLowerCase().trim();
+  let rows=[];
+  for(const t of Object.values(D.tables)){ const arr=arrivedList(t); t.guests.forEach((g,i)=>rows.push({t,g,i,a:arr[i]})); }
+  const total=rows.length, here=rows.filter(r=>r.a).length;
+  document.getElementById('accueilStats').innerHTML=`
+    <div class="stat-card"><div class="value">${here}</div><div class="label">Arrivés</div></div>
+    <div class="stat-card"><div class="value">${total-here}</div><div class="label">Attendus</div></div>
+    <div class="stat-card"><div class="value">${total?Math.round(here/total*100):0}%</div><div class="label">Présence</div></div>`;
+  if(q) rows=rows.filter(r=>r.g.toLowerCase().includes(q)||tblName(r.t).toLowerCase().includes(q));
+  if(accueilFilter==='attendus') rows=rows.filter(r=>!r.a); else if(accueilFilter==='arrives') rows=rows.filter(r=>r.a);
+  rows.sort((x,y)=>x.g.localeCompare(y.g,'fr'));
+  const shown=rows.slice(0,200);
+  box.innerHTML=shown.length?shown.map(r=>{ const cfg=CATS[r.t.category], due=dueAmt(r.t);
+    return `<div style="display:flex;align-items:center;gap:.6rem;padding:.55rem .3rem;border-bottom:1px solid rgba(255,255,255,.06)">
+      <div style="flex:1;min-width:0"><div style="font-weight:600;font-size:.92rem">${esc(r.g)}</div>
+      <div style="font-size:.74rem;color:#94a3b8"><span style="color:${cfg.textColor}">${cfg.emoji} ${tblNameH(r.t)}</span> · ${isPaid(r.t)?'<span style="color:#48bb78">table réglée</span>':`<span style="color:#ed8936">reste dû ${eur(due)}</span>`}</div></div>
+      <button onclick="toggleArrived('${r.t.id}',${r.i})" style="min-width:110px;padding:.5rem .7rem;border-radius:20px;font-weight:700;font-size:.82rem;cursor:pointer;border:1px solid ${r.a?'rgba(72,187,120,.6)':'rgba(212,175,55,.6)'};background:${r.a?'rgba(72,187,120,.2)':'rgba(212,175,55,.15)'};color:${r.a?'#48bb78':'var(--accent)'}">${r.a?'✅ Arrivé':'Marquer arrivé'}</button></div>`;}).join('')
+    +(rows.length>200?`<p style="color:#94a3b8;font-size:.75rem;padding:.5rem">… ${rows.length-200} autres : affinez la recherche.</p>`:'')
+    :'<p style="color:#94a3b8;font-size:.8rem;text-align:center;padding:1.2rem">Aucun invité ne correspond.</p>';
+}
+function toggleArrived(id,i){
+  if(!canWrite('gestion')){ notify('🔒 Accès insuffisant','err'); return; }
+  const t=D.tables[id]; if(!t||i>=t.guests.length) return;
+  const arr=arrivedList(t); arr[i]=!arr[i]; t.arrived=arr;
+  logAction('Accueil',`${arr[i]?'Arrivée':'Arrivée annulée'} : ${t.guests[i]} (${tblName(t)})`,arr[i]?'add':'remove');
+  save();
+  if(document.getElementById('accueil').classList.contains('active')) renderAccueil();
+  if(currentTable===id) renderGuests(t);
+}
+
 function filterTables(v){ currentSearch=v.toLowerCase(); renderTablesBody(); }
 function filterCat(cat,btn){
   currentCat=cat;
@@ -1654,9 +1779,9 @@ function renderTablesBody(){
         </div>
       </td>
       <td>
-        <button onclick="togglePaid('${t.id}')" title="Cliquer pour changer le statut" style="background:${t.paid?'rgba(72,187,120,.2)':'rgba(252,129,129,.1)'};color:${t.paid?'#48bb78':'#fc8181'};border:1px solid ${t.paid?'rgba(72,187,120,.4)':'rgba(252,129,129,.3)'};border-radius:20px;padding:.2rem .55rem;font-size:.7rem;font-weight:600;cursor:pointer;transition:all .2s">
-          ${t.paid?'✅ Réglé':'⏳ Attente — cliquer'}
-        </button>
+        ${(()=>{ const ok=isPaid(t), part=!ok&&paidAmt(t)>0; const bg=ok?'rgba(72,187,120,.2)':part?'rgba(237,137,54,.18)':'rgba(252,129,129,.1)', fg=ok?'#48bb78':part?'#ed8936':'#fc8181';
+          return `<button onclick="togglePaid('${t.id}')" title="${ok?'Cliquer pour annuler les paiements':'Cliquer pour marquer comme réglée (reste dû)'}" style="background:${bg};color:${fg};border:1px solid ${fg}66;border-radius:20px;padding:.2rem .55rem;font-size:.7rem;font-weight:600;cursor:pointer;transition:all .2s">
+          ${ok?'✅ Réglé':part?`◐ ${eur(paidAmt(t))} / ${eur(t.price)}`:'⏳ Attente — cliquer'}</button>`; })()}
       </td>
       <td><button class="btn btn-primary btn-sm" onclick="openModal('${t.id}')">👥 Invités</button></td>
     </tr>`;
@@ -1708,8 +1833,7 @@ function openModal(id){
   if(!Array.isArray(t.includedDrinks)) t.includedDrinks = getDefaultDrinks(t.category);
   renderIncludedDrinks(t);
 
-  document.getElementById('tablePaid').checked=t.paid;
-  updatePaidLabel();
+  renderPayments(t);
   renderGuests(t);
   document.getElementById('tableModal').classList.add('open');
   setTimeout(()=>document.getElementById('newGuestName').focus(),100);
@@ -1720,6 +1844,7 @@ function renderGuests(t){
   c.innerHTML=t.guests.map((g,i)=>`
     <div class="guest-item">
       <span class="guest-name">👤 ${esc(g)}</span>
+      <button onclick="toggleArrived('${t.id}',${i})" title="Marquer l'arrivée" style="background:${arrivedList(t)[i]?'rgba(72,187,120,.2)':'transparent'};border:1px solid ${arrivedList(t)[i]?'rgba(72,187,120,.6)':'rgba(255,255,255,.15)'};color:${arrivedList(t)[i]?'#48bb78':'#94a3b8'};border-radius:14px;font-size:.68rem;padding:.12rem .45rem;cursor:pointer;margin-right:.3rem">${arrivedList(t)[i]?'✅ Arrivé':'Arrivé ?'}</button>
       <button class="btn-remove" onclick="rmGuest(${i})">✕</button>
     </div>`).join('');
 }
@@ -1794,8 +1919,43 @@ function addDrinkFromConfig(){
   if(!name){ notify('Entrez le nom de la boisson','err'); return; }
   _newDrink(name,price); save(); renderDrinksConfig(); notify(`✅ ${name} ajoutée : indiquez maintenant ses quantités`);
 }
-function updatePaidLabel(){
-  document.getElementById('paidLabel').textContent=document.getElementById('tablePaid').checked?'✅ Table réglée':'⏳ Table non réglée';
+function renderPayments(t){
+  const box=document.getElementById('modalPayList'); if(!box) return;
+  const l=payList(t), got=paidAmt(t), due=dueAmt(t), pct=t.price>0?Math.min(100,Math.round(got/t.price*100)):0, ok=isPaid(t);
+  const inp='padding:.3rem;background:rgba(255,255,255,.06);border:1px solid rgba(212,175,55,.35);border-radius:5px;color:#e2e8f0;font-size:.8rem';
+  let h=`<div style="display:flex;justify-content:space-between;font-size:.82rem;margin-bottom:.25rem"><span>Payé <strong style="color:${ok?'#48bb78':'#e2e8f0'}">${eur(got)}</strong> sur ${eur(t.price)}</span><span style="color:${due?'#ed8936':'#48bb78'};font-weight:700">${due?'Reste dû '+eur(due):'✅ Réglée'}</span></div>
+  <div class="progress-bar" style="margin-bottom:.45rem"><div class="progress-fill" style="width:${pct}%;background:${ok?'var(--success)':'#ed8936'}"></div></div>`;
+  if(!l.length && t.paid) h+='<p style="font-size:.74rem;color:#94a3b8;margin-bottom:.3rem">Réglée (montant non détaillé).</p>';
+  h+=l.map((x,i)=>`<div style="display:flex;align-items:center;gap:.4rem;font-size:.78rem;padding:.25rem 0;border-bottom:1px solid rgba(255,255,255,.06)">
+    <span style="color:#94a3b8;min-width:70px">${x.ts?new Date(x.ts).toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit'}):''}</span>
+    <span style="flex:1">${esc(x.mode||'Non précisé')}</span><strong>${eur(Number(x.amount))}</strong>
+    <button onclick="payDel(${i})" title="Supprimer ce paiement" style="background:none;border:none;color:#fc8181;cursor:pointer">✕</button></div>`).join('');
+  if(due>0) h+=`<div style="display:flex;flex-wrap:wrap;gap:.35rem;align-items:center;margin-top:.5rem">
+    <input type="number" id="payAmount" min="0" step="10" value="${due}" aria-label="Montant" style="${inp};width:90px;text-align:right">
+    <span style="font-size:.78rem">€</span>
+    <select id="payMode" style="${inp};flex:1;min-width:120px">${PAY_MODES.map(m=>`<option>${m}</option>`).join('')}</select>
+    <button class="btn btn-success btn-sm" onclick="payAdd()">Ajouter</button>
+  </div>`;
+  box.innerHTML=h;
+}
+function payAdd(){
+  const t=_curTable(); if(!t) return;
+  const amount=parseFloat(document.getElementById('payAmount').value)||0;
+  if(amount<=0){ notify('Montant invalide','err'); return; }
+  const mode=document.getElementById('payMode').value;
+  t.payments=[...payList(t),{amount,mode,ts:Date.now(),by:(FIREBASE_READY&&fbAuth.currentUser)?fbAuth.currentUser.email:'local'}];
+  t.paid=isPaid(t);
+  logAction('Gestion tables',`Paiement ${tblName(t)} : ${eur(amount)} (${mode})`,'add',amount);
+  save(); renderPayments(t); renderDashboard();
+  notify(`✅ ${eur(amount)} enregistré — ${isPaid(t)?'table réglée':'reste dû '+eur(dueAmt(t))}`);
+}
+function payDel(i){
+  const t=_curTable(); if(!t) return;
+  const l=payList(t), x=l[i]; if(!x) return;
+  if(!confirm(`Supprimer le paiement de ${eur(Number(x.amount))} (${x.mode}) ?`)) return;
+  l.splice(i,1); t.payments=l; t.paid=isPaid(t);
+  logAction('Gestion tables',`Paiement supprimé ${tblName(t)} : ${eur(Number(x.amount))}`,'remove',-Number(x.amount));
+  save(); renderPayments(t); renderDashboard();
 }
 function updateSeatNumberingPreview(){
   const start = parseInt(document.getElementById('modalSeatStart').value) || 1;
@@ -1811,16 +1971,16 @@ function addGuest(){
   if(!name) return;
   const t=D.tables[currentTable];
   if(t.guests.length>=t.capacity){notify(`❌ Table complète (${t.capacity} places max) !`,'err');return;}
-  t.guests.push(name); inp.value=''; renderGuests(t); inp.focus();
+  t.arrived=arrivedList(t); t.guests.push(name); t.arrived.push(false); inp.value=''; renderGuests(t); inp.focus();
   logAction('Gestion tables', 'Invité ajouté : '+name, 'add');
   save();
 }
-function rmGuest(i){ logAction('Gestion tables','Invité retiré','remove'); D.tables[currentTable].guests.splice(i,1); renderGuests(D.tables[currentTable]); save(); renderDashboard(); }
+function rmGuest(i){ logAction('Gestion tables','Invité retiré','remove'); const _t=D.tables[currentTable]; _t.arrived=arrivedList(_t); _t.arrived.splice(i,1); _t.guests.splice(i,1); renderGuests(D.tables[currentTable]); save(); renderDashboard(); }
 function saveModal(){
   if(!currentTable) return;
   const t=D.tables[currentTable];
   const cfg=CATS[t.category];
-  t.paid=document.getElementById('tablePaid').checked;
+  t.paid=isPaid(t);
   t.customName=document.getElementById('modalCustomName').value.trim();
 
   // Sauvegarder prix individuel (pour TOUS : fauteuils ET tables de 10)
@@ -1922,7 +2082,9 @@ function renderProduitsStats(){
   const stock=ps.reduce((s,p)=>s+p.stock,0);
   const sold=ps.reduce((s,p)=>s+p.sold,0);
   const rev=ps.reduce((s,p)=>s+p.sold*p.price,0);
+  const res=ps.filter(p=>p.category==='boisson').reduce((s,p)=>s+reservedQty(p.id),0);
   document.getElementById('produitsStats').innerHTML=`
+    <div class="stat-card"><div class="value">${res}</div><div class="label">Réservé aux tables</div></div>
     <div class="stat-card"><div class="value">${stock}</div><div class="label">Stock total défini</div></div>
     <div class="stat-card"><div class="value">${sold}</div><div class="label">Articles vendus</div></div>
     <div class="stat-card"><div class="value">${stock-sold}</div><div class="label">Restants en stock</div></div>
@@ -1945,7 +2107,7 @@ function renderInventory(){
     const catEmoji=p.category==='grillade'?'🍖':'🥂';
     return `<div class="product-card">
       <h4>${catEmoji} ${esc(p.name)}</h4>
-      <div style="font-size:.7rem;color:#94a3b8;margin-bottom:.4rem">Vendu: ${p.sold} | Restant: <span style="color:${rem<=3&&p.stock>0?'var(--danger)':'inherit'}">${rem}</span></div>
+      <div style="font-size:.7rem;color:#94a3b8;margin-bottom:.4rem">Vendu: ${p.sold} | Restant: ${rem}${(()=>{const r=reservedQty(p.id); if(!r) return ''; const bar=rem-r; return ` | Réservé tables: ${r}<br><span style="color:${bar<=0?'var(--danger)':bar<=3?'var(--warning)':'#48bb78'};font-weight:700">Disponible au bar : ${bar}</span>`;})()}</div>
       <div style="display:flex;gap:.38rem;align-items:center;margin-bottom:.28rem">
         <label style="font-size:.7rem;color:#94a3b8">Stock:</label>
         <input type="number" value="${p.stock}" min="0" style="width:62px;background:rgba(255,255,255,.05);border:1px solid rgba(212,175,55,.3);border-radius:4px;padding:.22rem .38rem;color:var(--text);font-size:.76rem"
@@ -1973,7 +2135,7 @@ function renderSalesUI(){
     return `<div style="display:flex;align-items:center;gap:.38rem;padding:.42rem;background:rgba(255,255,255,.03);border-radius:6px;margin-bottom:.28rem">
       <span style="flex:1;font-size:.78rem">${catEmoji} ${esc(p.name)}</span>
       <span style="font-size:.7rem;color:#94a3b8">${eur(p.price)}</span>
-      <span style="font-size:.68rem;color:${rem<=0?'var(--danger)':'#64748b'}">[${rem}]</span>
+      ${(()=>{const r=reservedQty(p.id), bar=rem-r; return `<span title="${r?`Restant ${rem}, dont ${r} réservés aux tables`:'Restant en stock'}" style="font-size:.68rem;color:${bar<=0?'var(--danger)':'#64748b'}">[${bar}${r?'*':''}]</span>`;})()}
       <div class="drink-controls" style="margin:0">
         <button class="btn-minus" onclick="sale('${p.id}',-1)" ${p.sold<=0?'disabled':''}>−</button>
         <span class="drink-count" style="min-width:26px">${p.sold}</span>
@@ -2002,6 +2164,7 @@ function sale(id,qty){
   if (!canWrite('produits')) { notify('🔒 Accès insuffisant pour enregistrer une vente'); return; }
   const p=D.products[id]; if(!p) return;
   if(qty>0&&(p.stock-p.sold)<=0){notify('Stock épuisé !','err');return;}
+  if(qty>0&&(p.stock-p.sold-reservedQty(id))<=0) notify(`⚠️ ${p.name} : le stock restant est réservé aux tables`,'err');
   if(qty<0&&p.sold<=0) return;
   const entry={name:p.name,qty,cat:p.category,
     time:new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}),
@@ -2133,7 +2296,7 @@ function renderStats(){
   const gu=ts.reduce((s,t)=>s+t.guests.length,0);
   const fillP=cap>0?Math.round(gu/cap*100):0;
   const revExp=ts.reduce((s,t)=>s+t.price,0);
-  const revPaid=ts.filter(t=>t.paid).reduce((s,t)=>s+t.price,0);
+  const revPaid=ts.reduce((s,t)=>s+paidAmt(t),0);
   document.getElementById('fullStats').innerHTML=`
     <div class="stat-card"><div class="value">${cap}</div><div class="label">Capacité totale</div></div>
     <div class="stat-card"><div class="value">${gu}</div><div class="label">Invités enregistrés</div></div>
@@ -2149,7 +2312,7 @@ function renderStats(){
     const tg=tbs.reduce((s,t)=>s+t.guests.length,0);
     const fp=tc>0?Math.round(tg/tc*100):0;
     const rExp=tbs.reduce((s,t)=>s+t.price,0);
-    const rPaid=tbs.filter(t=>t.paid).reduce((s,t)=>s+t.price,0);
+    const rPaid=tbs.reduce((s,t)=>s+paidAmt(t),0);
     const rp=rExp>0?Math.round(rPaid/rExp*100):0;
     occ+=`<div style="margin-bottom:.85rem">
       <div style="display:flex;justify-content:space-between;font-size:.8rem;margin-bottom:.22rem">
@@ -2187,11 +2350,11 @@ function renderBilan(){
     const tbs=Object.values(D.tables).filter(t=>t.category===cat);
     if(!tbs.length) continue;
     const exp=tbs.reduce((s,t)=>s+t.price,0);
-    const paid=tbs.filter(t=>t.paid).reduce((s,t)=>s+t.price,0);
+    const paid=tbs.reduce((s,t)=>s+paidAmt(t),0);
     totExp+=exp; totPaid+=paid;
     trHtml+=`<div style="display:flex;justify-content:space-between;align-items:center;padding:.52rem 0;border-bottom:1px solid rgba(255,255,255,.05)">
       <div><span style="color:${cfg.color}">${cfg.emoji} ${cfg.label}</span>
-        <span style="font-size:.7rem;color:#94a3b8;margin-left:.38rem">${tbs.filter(t=>t.paid).length} ${cfg.isFauteuil?'fauteuil(s) vendu(s)':'table(s) vendue(s)'} sur ${tbs.length}</span></div>
+        <span style="font-size:.7rem;color:#94a3b8;margin-left:.38rem">${tbs.filter(isPaid).length} ${cfg.isFauteuil?'fauteuil(s) réglé(s)':'table(s) réglée(s)'} sur ${tbs.length}</span></div>
       <div style="text-align:right"><div style="font-weight:bold">${eur(paid)}</div><div style="font-size:.7rem;color:#94a3b8">/ ${eur(exp)}</div></div>
     </div>`;
   }
@@ -2300,6 +2463,44 @@ function correctExpense(i){
 // ══════════════════════════════════════════════════════════════
 // UTILS
 // ══════════════════════════════════════════════════════════════
+function _loadXlsx(){
+  if(window.XLSX) return Promise.resolve(window.XLSX);
+  return new Promise((ok,ko)=>{ const sc=document.createElement('script'); sc.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'; sc.onload=()=>ok(window.XLSX); sc.onerror=ko; document.head.appendChild(sc); });
+}
+function _excelSheets(){
+  const ts=Object.values(D.tables), catOrd=Object.keys(CATS);
+  ts.sort((a,b)=>catOrd.indexOf(a.category)-catOrd.indexOf(b.category)||a.id.localeCompare(b.id,'fr',{numeric:true}));
+  const pn=id=>D.products[id]?.name||id;
+  const inv=[['Catégorie','Table','Invité','Arrivé','Table réglée']];
+  ts.forEach(t=>{const a=arrivedList(t); t.guests.forEach((g,i)=>inv.push([CATS[t.category].label,tblName(t),g,a[i]?'Oui':'Non',isPaid(t)?'Oui':'Non']));});
+  const tab=[['Catégorie','Table','Places','Invités','Prix (€)','Payé (€)','Reste dû (€)','Statut','Boissons incluses']];
+  ts.forEach(t=>tab.push([CATS[t.category].label,tblName(t),t.capacity,t.guests.length,t.price,paidAmt(t),dueAmt(t),isPaid(t)?'Réglée':paidAmt(t)>0?'Partielle':'En attente',_drinkList(t.includedDrinks).map(d=>d.qty+' × '+pn(d.productId)).join(', ')]));
+  const pay=[['Date','Table','Montant (€)','Mode','Saisi par']];
+  ts.forEach(t=>payList(t).forEach(x=>pay.push([x.ts?new Date(x.ts).toLocaleString('fr-FR'):'',tblName(t),Number(x.amount),x.mode||'',x.by||''])));
+  const prod=[['Produit','Type','Prix (€)','Stock','Vendus','Réservé tables','Recette (€)']];
+  Object.values(D.products).forEach(p=>prod.push([p.name,p.category==='grillade'?'Grillade':'Boisson',p.price,p.stock,p.sold,p.category==='boisson'?reservedQty(p.id):0,p.sold*p.price]));
+  const dep=[['Libellé','Montant (€)','Statut']];
+  D.expenses.forEach(e=>dep.push([e.label,e.amount,e.corrected?'Corrigée':'Retenue']));
+  const recP=ts.reduce((s,t)=>s+paidAmt(t),0), recV=prodRev(), depN=D.expenses.filter(e=>!e.corrected).reduce((s,e)=>s+e.amount,0);
+  const ev=D.event||defaultEvent();
+  const bil=[['Soirée',ev.associationName],['Date',ev.eventDate],['Lieu',ev.address],[],['Recettes des places (€)',recP],['Recettes produits (€)',recV],['Dépenses (€)',depN],['Résultat net (€)',recP+recV-depN],[],['CA potentiel places (€)',ts.reduce((s,t)=>s+t.price,0)],['Reste à encaisser (€)',ts.reduce((s,t)=>s+dueAmt(t),0)],['Invités inscrits',inv.length-1],['Invités arrivés',inv.filter(r=>r[3]==='Oui').length]];
+  return [['Bilan',bil],['Invités',inv],['Tables',tab],['Paiements',pay],['Produits',prod],['Dépenses',dep]];
+}
+function exportExcel(){
+  const sheets=_excelSheets(), _d=new Date(), stamp=`${_d.getFullYear()}-${String(_d.getMonth()+1).padStart(2,'0')}-${String(_d.getDate()).padStart(2,'0')}`;
+  _loadXlsx().then(X=>{
+    const wb=X.utils.book_new();
+    sheets.forEach(([n,rows])=>{ const ws=X.utils.aoa_to_sheet(rows); ws['!cols']=rows[0].map((_,c)=>({wch:Math.min(40,Math.max(10,...rows.map(r=>String(r[c]??'').length+2)))})); X.utils.book_append_sheet(wb,ws,n); });
+    X.writeFile(wb,`${ASSOCIATION_KEY}-gala-${stamp}.xlsx`);
+    logAction('Export','Export Excel','edit'); notify('✅ Fichier Excel téléchargé');
+  }).catch(()=>{
+    // Repli : un fichier CSV (lisible par Excel) par feuille
+    sheets.forEach(([n,rows])=>{ const csv='\ufeff'+rows.map(r=>r.map(v=>{const x=String(v??'');return /[";\n]/.test(x)?'"'+x.replace(/"/g,'""')+'"':x;}).join(';')).join('\r\n');
+      const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'})); a.download=`${ASSOCIATION_KEY}-${n}-${stamp}.csv`; a.click(); });
+    notify('📄 Excel indisponible : fichiers CSV téléchargés à la place','err');
+  });
+}
+
 function exportData(){
   const blob=new Blob([JSON.stringify(D,null,2)],{type:'application/json'});
   const url=URL.createObjectURL(blob);
@@ -2406,10 +2607,10 @@ async function saveBackupBeforeReset() {
   // ── 1. Calcul du résumé financier (corrigé : utilise la vraie structure des données) ──
   const allTables = Object.values(D.tables || {});
   const tablesTotal     = allTables.length;
-  const tablesSoldCount = allTables.filter(t => t.paid).length;
+  const tablesSoldCount = allTables.filter(isPaid).length;
   const placesTotal     = allTables.reduce((s, t) => s + (t.capacity || 0), 0);
   const placesSold      = allTables.reduce((s, t) => s + (Array.isArray(t.guests) ? t.guests.length : 0), 0);
-  const recettesTables  = allTables.filter(t => t.paid).reduce((s, t) => s + (t.price || 0), 0);
+  const recettesTables  = allTables.reduce((s, t) => s + paidAmt(t), 0);
   const recettesVentes  = prodRev();
   const expenses        = Array.isArray(D.expenses) ? D.expenses : [];
   const depensesNettes  = expenses.filter(e => !e.corrected).reduce((s, e) => s + (e.amount || 0), 0);
@@ -2543,8 +2744,14 @@ function setAdminMode(on) {
 }
 
 // ── Système de rôles ──
+let _welcomeOnBoot = true;   // à l'ouverture : rester sur l'accueil
+function enterApp() {
+  const ws = document.getElementById('welcomeSession'); if (ws) ws.style.display = 'none';
+  showSection('dashboard');
+}
 function setRole(role) {
   currentRole = role;
+  document.body.classList.add('booted');
   // Retirer toutes les classes role-*
   document.body.className = document.body.className.replace(/\brole-\S+/g,'').trim();
   document.body.classList.remove('is-authenticated','is-superadmin','is-admin');
@@ -2571,13 +2778,26 @@ function setRole(role) {
   // Mettre à jour la nav
   updateNavTabs();
   // Navigation selon rôle
-  if (!role) {
-    // Non connecté : écran d'accueil
+  const ws = document.getElementById('welcomeSession'), wh = document.getElementById('welcomeHint');
+  if (!role || _welcomeOnBoot) {
+    // Écran d'accueil (toujours affiché à l'ouverture, même déjà connecté)
     document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+    document.querySelectorAll('.nav-tab').forEach(b => b.classList.remove('active'));
     const w = document.getElementById('welcome');
     if (w) w.classList.add('active');
+    if (role && ROLES[role]) {
+      const em = (FIREBASE_READY && fbAuth.currentUser) ? fbAuth.currentUser.email : 'mode local';
+      document.getElementById('welcomeSessionWho').textContent = em + ' — ' + ROLES[role].emoji + ' ' + ROLES[role].label;
+      if (ws) ws.style.display = 'block';
+      if (wh) wh.textContent = 'Choisissez votre rôle, ou continuez avec la session ouverte';
+    } else {
+      if (ws) ws.style.display = 'none';
+      if (wh) wh.textContent = "Connectez-vous avec votre rôle pour accéder à l'application";
+    }
+    _welcomeOnBoot = false;
   } else {
-    // Tous les rôles connectés → tableau de bord
+    // Connexion faite depuis l'accueil → tableau de bord
+    if (ws) ws.style.display = 'none';
     showSection('dashboard');
   }
 }
@@ -2726,6 +2946,9 @@ if (FIREBASE_READY) {
     _firstConn = false;
     netBadge.style.display = _online ? 'none' : 'block';
   });
+
+  // Si la vérification de session tarde (réseau lent), le dire au lieu de laisser un écran muet
+  setTimeout(() => { if (!document.body.classList.contains('booted')) { const b = document.getElementById('bootText'); if (b) b.textContent = 'Connexion lente… vérifiez le réseau (Wi-Fi ou 4G).'; } }, 8000);
 
   // Surveiller l'authentification admin
   fbAuth.onAuthStateChanged(user => {
