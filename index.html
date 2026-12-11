@@ -398,18 +398,11 @@ body.is-authenticated #roleLoginBtns{display:none!important;}
     </div>
   </div>
 
-  <!-- BOISSONS PAR DÉFAUT -->
+  <!-- BOISSONS INCLUSES PAR CATÉGORIE -->
   <div class="card superadmin-config">
-    <h2>🍷 Boissons incluses par défaut (Tables de 10)</h2>
-    <p style="font-size:.78rem;color:#94a3b8;margin-bottom:1rem">Configurez les 3 groupes de boissons par défaut pour chaque catégorie. Chaque table créée recevra automatiquement ces groupes (modifiables individuellement après).</p>
-    <div class="sub-tabs">
-      <button class="sub-tab active" onclick="filterDrinksCat('platine',this)">💎 Platine</button>
-      <button class="sub-tab" onclick="filterDrinksCat('or',this)">🥇 Or</button>
-      <button class="sub-tab" onclick="filterDrinksCat('argent',this)">🥈 Argent</button>
-    </div>
-    <div id="drinksConfigContainer" style="background:rgba(72,187,120,.06);border:1px solid rgba(72,187,120,.2);border-radius:8px;padding:1rem">
-      <!-- Rendu par JavaScript -->
-    </div>
+    <h2>🍷 Boissons incluses par catégorie de table</h2>
+    <p style="font-size:.78rem;color:#94a3b8;margin-bottom:1rem">Quantité de chaque boisson comprise dans le prix d'une table, par catégorie. Modifiez un chiffre (0 = non incluse), puis cliquez « Appliquer » pour mettre à jour les tables de la catégorie. Chaque table reste modifiable individuellement depuis sa fiche.</p>
+    <div id="drinksConfigContainer" style="overflow-x:auto"></div>
   </div>
 
   <div class="card superadmin-config">
@@ -765,25 +758,13 @@ function defaultEvent() {
 
 function mkTables(cfg) {
   const t = {};
-  // Groupes de boissons par défaut pour tables de 10
-  const drinkGroups = {
-    'platine': [ // Groupe 1 — Prestige
-      {productId:'champagne',qty:2}, {productId:'vin-rouge',qty:2}, {productId:'cocktail',qty:1}
-    ],
-    'or': [ // Groupe 2 — Confort
-      {productId:'vin-blanc',qty:2}, {productId:'biere',qty:3}, {productId:'jus-orange',qty:1}
-    ],
-    'argent': [ // Groupe 3 — Standard
-      {productId:'vin-rose',qty:2}, {productId:'biere',qty:2}, {productId:'jus-ananas',qty:1}
-    ]
-  };
   for(const[cat,c] of Object.entries(cfg)) {
     for(let i=1;i<=c.count;i++) {
       const defaultName = CATS[cat].isFauteuil ? `${CATS[cat].label.toUpperCase()} ${i}` : `${CATS[cat].label.toUpperCase()} ${i}`;
       const id = `${cat.toUpperCase()}-${i}`;
-      // Pour fauteuils : capacity individuel. Pour tables : capacity de catégorie. Boissons incluses : vide par défaut, sauf tables de 10.
+      // Boissons incluses : selon DEFAULT_DRINKS (modifiable dans Configuration).
       const isFauteuil = CATS[cat].isFauteuil;
-      const includedDrinks = drinkGroups[cat] ? [...drinkGroups[cat]] : [];
+      const includedDrinks = _drinkList(DEFAULT_DRINKS[cat]);
       t[id] = {
         id, name:defaultName, customName:'', category:cat,
         price:c.price,
@@ -811,6 +792,21 @@ function mkProducts() {
   addG('thieb','Thiéboudienne',6); addG('alloco','Alloco / Banane plantain',3);
   addG('poulet-braise','Poulet braisé (demi)',9); addG('saucisse','Saucisse grillée',4);
   return p;
+}
+
+// Boissons incluses par défaut, par catégorie de table (modifiables dans Configuration)
+const DEFAULT_DRINKS = {
+  prestige: [], privilege: [],
+  platine: [{productId:'champagne',qty:2},{productId:'vin-rouge',qty:2},{productId:'cocktail',qty:1}],
+  or:      [{productId:'vin-blanc',qty:2},{productId:'biere',qty:3},{productId:'jus-orange',qty:1}],
+  argent:  [{productId:'vin-rose',qty:2},{productId:'biere',qty:2},{productId:'jus-ananas',qty:1}]
+};
+const _drinkList = v => (Array.isArray(v) ? v : Object.values(v || {}))
+  .filter(d => d && d.productId && (parseInt(d.qty) || 0) > 0)
+  .map(d => ({productId: d.productId, qty: parseInt(d.qty) || 0}));
+function getDefaultDrinks(cat) {
+  const src = (typeof D !== 'undefined' && D.defaultDrinks) ? D.defaultDrinks[cat] : DEFAULT_DRINKS[cat];
+  return _drinkList(src).filter(d => typeof D === 'undefined' || !D.products || D.products[d.productId]);
 }
 
 // ══════════════════════════════════════════════════════════════
@@ -960,10 +956,12 @@ function applyRemoteData(p) {
     for(const t of Object.values(D.tables)) {
       if(!Array.isArray(t.guests)) t.guests = [];
       if(typeof t.paid !== 'boolean') t.paid = false;
+      t.includedDrinks = _drinkList(t.includedDrinks);
     }
     // MIGRATION : Nettoyer les invités en excès (correction du bug d'incohérence)
     cleanupExcessGuests();
   }
+  if(p.defaultDrinks) D.defaultDrinks = p.defaultDrinks;
   if(p.products) D.products = p.products;
   else if(p.drinks) {
     D.products = mkProducts();
@@ -1316,93 +1314,60 @@ function renderDefaultParams() {
   document.getElementById('defaultParamsBody').innerHTML = html;
 }
 
-let currentDrinksCat = 'platine';
-function renderDrinksConfig(cat = 'platine') {
-  currentDrinksCat = cat;
-  const cfg = CATS[cat];
-  const drinkGroups = {
-    'platine': [{productId:'champagne',qty:2}, {productId:'vin-rouge',qty:2}, {productId:'cocktail',qty:1}],
-    'or': [{productId:'vin-blanc',qty:2}, {productId:'biere',qty:3}, {productId:'jus-orange',qty:1}],
-    'argent': [{productId:'vin-rose',qty:2}, {productId:'biere',qty:2}, {productId:'jus-ananas',qty:1}]
-  };
-  const defaults = D.defaultDrinks || drinkGroups;
-  const catDrinks = defaults[cat] || drinkGroups[cat] || [];
-
-  if(!D.defaultDrinks) D.defaultDrinks = drinkGroups;
-
-  let html = `<div style="margin-bottom:1rem">
-    <h4 style="color:${cfg.bg};margin-bottom:.5rem;color:#FFFFFF">${cfg.emoji} ${cfg.label} — 3 Groupes de Boissons</h4>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1rem">`;
-
-  const allDrinks = Object.values(D.products).filter(p=>p.category==='boisson');
-  const drinkOptions = allDrinks.map(d => `<option value="${d.id}">${esc(d.name)}</option>`).join('');
-
-  // Groupes 1, 2, 3
-  for(let g = 0; g < 3; g++) {
-    html += `<div style="background:rgba(72,187,120,.15);border:1px solid rgba(72,187,120,.4);border-radius:8px;padding:1rem">
-      <label style="font-size:.9rem;color:#FFFFFF;font-weight:700;display:block;margin-bottom:.8rem">🍷 Groupe ${g+1}</label>`;
-
-    // 3 positions de boissons par groupe
-    for(let pos = 0; pos < 3; pos++) {
-      const itemIdx = g * 3 + pos;
-      const currentDrink = catDrinks[itemIdx] || {productId:'', qty:1};
-      const currentProduct = allDrinks.find(d => d.id === currentDrink.productId);
-      const drinkName = currentProduct?.name || 'Choisir une boisson';
-
-      html += `<div style="display:flex;gap:.4rem;align-items:center;margin-bottom:.6rem">
-        <select onchange="updateDrinkDefault('${cat}',${g},${pos},this.value,document.getElementById('qty_${g}_${pos}').value)"
-          style="flex:1;padding:.35rem;background:rgba(255,255,255,.08);border:1px solid rgba(72,187,120,.4);border-radius:4px;color:#FFFFFF;font-size:.8rem">
-          <option value="">-- Sélectionner --</option>
-          ${allDrinks.map(d => `<option value="${d.id}" ${currentDrink.productId === d.id ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}
-        </select>
-        <input type="number" id="qty_${g}_${pos}" value="${currentDrink.qty}" min="0" max="5" step="1"
-          style="width:50px;padding:.35rem;background:rgba(255,255,255,.08);border:1px solid rgba(72,187,120,.4);border-radius:4px;color:#FFFFFF;text-align:center;font-size:.85rem;font-weight:600"
-          onchange="updateDrinkDefault('${cat}',${g},${pos},'${currentDrink.productId}',this.value)">
-        <span style="font-size:.75rem;color:#FFFFFF;min-width:20px">×</span>
-      </div>`;
+function renderDrinksConfig() {
+  const box = document.getElementById('drinksConfigContainer'); if (!box) return;
+  const drinks = Object.values(D.products).filter(p => p.category === 'boisson');
+  const cats = Object.keys(CATS);
+  const tablesOf = cat => Object.values(D.tables).filter(t => t.category === cat);
+  const canEdit = canWrite('config');
+  const th = 'padding:.45rem .5rem;font-size:.76rem;color:#94a3b8;font-weight:600;text-align:center;border-bottom:1px solid rgba(212,175,55,.25)';
+  let html = `<table style="width:100%;border-collapse:collapse;min-width:640px"><thead><tr>
+    <th style="${th};text-align:left">Boisson</th>`;
+  for (const c of cats) { const n = tablesOf(c).length;
+    html += `<th style="${th}"><div style="color:${CATS[c].textColor};font-size:.82rem">${CATS[c].emoji} ${CATS[c].label}</div><div style="font-weight:400">${n} ${CATS[c].isFauteuil ? 'fauteuil' : 'table'}${n > 1 ? 's' : ''}</div></th>`; }
+  html += `<th style="${th}">Total à prévoir<div style="font-weight:400">selon les tables actuelles</div></th></tr></thead><tbody>`;
+  for (const p of drinks) {
+    let total = 0;
+    for (const t of Object.values(D.tables)) total += (_drinkList(t.includedDrinks).find(d => d.productId === p.id)?.qty || 0);
+    html += `<tr><td style="padding:.35rem .5rem;font-size:.82rem;border-bottom:1px solid rgba(255,255,255,.05)">${esc(p.name)}</td>`;
+    for (const c of cats) {
+      const q = getDefaultDrinks(c).find(d => d.productId === p.id)?.qty || 0;
+      const on = q > 0;
+      html += `<td style="padding:.3rem;text-align:center;border-bottom:1px solid rgba(255,255,255,.05);background:${on ? 'rgba(72,187,120,.16)' : 'transparent'}">
+        <input type="number" min="0" max="20" step="1" value="${q}" ${canEdit ? '' : 'disabled'} aria-label="${esc(p.name)} — ${CATS[c].label}"
+          style="width:52px;padding:.28rem;text-align:center;border-radius:5px;font-size:.85rem;font-weight:${on ? 700 : 400};background:rgba(255,255,255,.06);border:1px solid ${on ? 'rgba(72,187,120,.7)' : 'rgba(255,255,255,.12)'};color:${on ? '#48bb78' : '#64748b'}"
+          onchange="setDefaultDrink('${c}','${p.id}',this.value)"></td>`;
     }
-
-    html += `</div>`;
+    html += `<td style="padding:.35rem .5rem;text-align:center;font-weight:700;color:${total ? 'var(--accent)' : '#64748b'};border-bottom:1px solid rgba(255,255,255,.05)">${total}</td></tr>`;
   }
-
-  html += `</div></div>`;
-  document.getElementById('drinksConfigContainer').innerHTML = html;
+  html += `</tbody><tfoot><tr><td style="padding:.6rem .5rem;font-size:.74rem;color:#94a3b8">Mettre à jour les tables existantes</td>`;
+  for (const c of cats) { const n = tablesOf(c).length;
+    html += `<td style="padding:.5rem .25rem;text-align:center">${canEdit && n ? `<button class="btn btn-ghost btn-sm" style="font-size:.7rem;padding:.25rem .5rem" onclick="applyDrinksToCategory('${c}')">Appliquer</button>` : ''}</td>`; }
+  html += `<td></td></tr></tfoot></table>`;
+  box.innerHTML = drinks.length ? html : '<p style="color:#94a3b8;font-size:.8rem">Ajoutez d\'abord des boissons dans l\'onglet Ventes.</p>';
 }
 
-function filterDrinksCat(cat, btn) {
-  document.querySelectorAll('.sub-tab').forEach(b => b.classList.remove('active'));
-  btn.classList.add('active');
-  renderDrinksConfig(cat);
+function setDefaultDrink(cat, productId, value) {
+  if (!canWrite('config')) { notify('🔒 Accès insuffisant', 'err'); renderDrinksConfig(); return; }
+  const qty = Math.max(0, parseInt(value) || 0);
+  if (!D.defaultDrinks) { D.defaultDrinks = {}; for (const c of Object.keys(CATS)) D.defaultDrinks[c] = _drinkList(DEFAULT_DRINKS[c]); }
+  D.defaultDrinks._v = 1;   // garde le réglage même si toutes les listes sont vides
+  const list = _drinkList(D.defaultDrinks[cat]).filter(d => d.productId !== productId);
+  if (qty > 0) list.push({productId, qty});
+  D.defaultDrinks[cat] = list;
+  logAction('Configuration', `Boissons incluses ${CATS[cat].label} : ${D.products[productId]?.name || productId} × ${qty}`, 'edit');
+  save(); renderDrinksConfig();
 }
 
-function updateDrinkDefault(cat, groupIdx, itemIdx, productId, qty) {
+function applyDrinksToCategory(cat) {
   if (!canWrite('config')) { notify('🔒 Accès insuffisant', 'err'); return; }
-  if(!D.defaultDrinks) {
-    D.defaultDrinks = {
-      'platine': [{productId:'champagne',qty:2}, {productId:'vin-rouge',qty:2}, {productId:'cocktail',qty:1}],
-      'or': [{productId:'vin-blanc',qty:2}, {productId:'biere',qty:3}, {productId:'jus-orange',qty:1}],
-      'argent': [{productId:'vin-rose',qty:2}, {productId:'biere',qty:2}, {productId:'jus-ananas',qty:1}]
-    };
-  }
-
-  // Initialiser le tableau si besoin
-  if(!Array.isArray(D.defaultDrinks[cat])) D.defaultDrinks[cat] = [];
-
-  const itemIndex = groupIdx * 3 + itemIdx;
-  const qtyVal = parseInt(qty) || 0;
-
-  // Ajouter ou mettre à jour
-  if(productId) {
-    D.defaultDrinks[cat][itemIndex] = {productId, qty: qtyVal};
-  } else {
-    // Si productId vide, supprimer cet élément
-    D.defaultDrinks[cat].splice(itemIndex, 1);
-  }
-
-  save();
-  logAction('Configuration', `Boissons par défaut ${CATS[cat].label} modifiées`, 'edit');
-  notify('✅ Boissons par défaut mises à jour');
-  renderDrinksConfig(cat);
+  const tbs = Object.values(D.tables).filter(t => t.category === cat);
+  const list = getDefaultDrinks(cat);
+  const txt = list.length ? list.map(d => `${d.qty} × ${D.products[d.productId]?.name || d.productId}`).join(', ') : 'aucune boisson';
+  if (!confirm(`Appliquer à ${tbs.length} ${CATS[cat].label} : ${txt} ?\nLes réglages faits table par table dans cette catégorie seront remplacés.`)) return;
+  tbs.forEach(t => { t.includedDrinks = list.map(d => ({...d})); });
+  logAction('Configuration', `Boissons incluses appliquées aux ${tbs.length} ${CATS[cat].label}`, 'edit');
+  save(); renderDrinksConfig(); notify(`✅ ${CATS[cat].label} : boissons appliquées à ${tbs.length} table(s)`);
 }
 
 function adjustCat(cat, field, delta) {
@@ -1417,7 +1382,7 @@ function adjustCat(cat, field, delta) {
     const id = `${cat.toUpperCase()}-${i}`;
     if(!D.tables[id]) {
       const defaultName = `${CATS[cat].label.toUpperCase()} ${i}`;
-      D.tables[id] = { id, name:defaultName, customName:'', category:cat, price:c.price, capacity:c.capacity, guests:[], paid:false, notes:'' };
+      D.tables[id] = { id, name:defaultName, customName:'', category:cat, price:c.price, capacity:c.capacity, guests:[], paid:false, notes:'', includedDrinks:getDefaultDrinks(cat) };
     }
     logAction('Configuration', 'Table ajoutée : '+id, 'add');
     notify(`✅ ${CATS[cat].label} ${i} ajouté`);
@@ -1599,6 +1564,7 @@ function renderPlan() {
     const nbPlaces = tbs.reduce((s,t)=>s+t.capacity,0);
     html+=`<div class="category-section">
       <div class="category-label">${cfg.emoji} ${cfg.label.toUpperCase()} — ${eur(D.config[cat].price)} par ${cfg.isFauteuil?'fauteuil':'table'} — ${tbs.length} ${cfg.isFauteuil?'fauteuil(s)':'table(s)'} · ${nbPlaces} place(s)</div>
+      ${(()=>{ const l=getDefaultDrinks(cat); return l.length ? `<div style="display:flex;flex-wrap:wrap;gap:.35rem;align-items:center;margin:.15rem 0 .55rem"><span style="font-size:.72rem;color:#94a3b8">🍾 Inclus par ${cfg.isFauteuil?'fauteuil':'table'} :</span>${l.map(d=>`<span style="font-size:.74rem;font-weight:600;color:#48bb78;background:rgba(72,187,120,.14);border:1px solid rgba(72,187,120,.4);border-radius:20px;padding:.12rem .55rem">${d.qty} × ${esc(D.products[d.productId]?.name||d.productId)}</span>`).join('')}</div>` : ''; })()}
       <div class="tables-row">`;
     for(const t of tbs){
       const p=pctFill(t);
@@ -1728,15 +1694,7 @@ function openModal(id){
   }
 
   // Boissons incluses : initialiser si n'existe pas
-  if(!t.includedDrinks) {
-    // Groupes par défaut
-    const drinkGroups = {
-      'platine': [{productId:'champagne',qty:2}, {productId:'vin-rouge',qty:2}, {productId:'cocktail',qty:1}],
-      'or': [{productId:'vin-blanc',qty:2}, {productId:'biere',qty:3}, {productId:'jus-orange',qty:1}],
-      'argent': [{productId:'vin-rose',qty:2}, {productId:'biere',qty:2}, {productId:'jus-ananas',qty:1}]
-    };
-    t.includedDrinks = drinkGroups[t.category] ? [...drinkGroups[t.category]] : [];
-  }
+  if(!Array.isArray(t.includedDrinks)) t.includedDrinks = getDefaultDrinks(t.category);
   renderIncludedDrinks(t);
 
   document.getElementById('tablePaid').checked=t.paid;
