@@ -1,0 +1,2848 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PERLES BANGOU — Gala 10 Octobre 2026</title>
+<!-- Firebase SDK -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<style>
+:root{
+  --bg:#1a1a2e;--surface:#16213e;--card:#0f3460;--text:#e2e8f0;--accent:#d4af37;
+  --success:#48bb78;--warning:#ed8936;--danger:#fc8181;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Segoe UI',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;}
+header{background:linear-gradient(135deg,#1a1a2e,#16213e,#0f3460);border-bottom:2px solid var(--accent);padding:1.2rem 2rem;text-align:center;}
+header h1{font-size:2rem;color:var(--accent);letter-spacing:3px;text-transform:uppercase;text-shadow:0 0 20px rgba(212,175,55,.5);}
+header p{color:#94a3b8;margin-top:.3rem;font-size:.85rem;}
+nav{display:flex;background:#0f3460;border-bottom:1px solid rgba(212,175,55,.3);overflow-x:auto;}
+nav button{padding:.85rem 1.2rem;background:none;border:none;color:#94a3b8;cursor:pointer;font-size:.82rem;white-space:nowrap;transition:all .3s;border-bottom:3px solid transparent;}
+nav button:hover{color:var(--accent);}
+nav button.active{color:var(--accent);border-bottom-color:var(--accent);background:rgba(212,175,55,.1);}
+.section{display:none;padding:1.4rem;}
+.section.active{display:block;}
+.card{background:var(--card);border:1px solid rgba(212,175,55,.2);border-radius:12px;padding:1.3rem;margin-bottom:1.3rem;}
+.card h2{color:var(--accent);font-size:1.05rem;margin-bottom:.9rem;border-bottom:1px solid rgba(212,175,55,.2);padding-bottom:.5rem;}
+.stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:.9rem;margin-bottom:1.3rem;}
+.stat-card{background:var(--card);border-radius:12px;padding:1.1rem;border:1px solid rgba(212,175,55,.2);text-align:center;}
+.stat-card .value{font-size:1.7rem;font-weight:bold;color:var(--accent);}
+.stat-card .label{font-size:.72rem;color:#94a3b8;margin-top:.25rem;}
+/* Plan */
+.scene-label{text-align:center;background:linear-gradient(135deg,var(--accent),#8B6914);color:#1a1a2e;padding:.65rem;border-radius:8px;font-weight:bold;letter-spacing:2px;margin-bottom:1.1rem;}
+.category-section{margin-bottom:1.2rem;}
+.category-label{font-size:.7rem;text-transform:uppercase;letter-spacing:1px;color:#94a3b8;margin-bottom:.45rem;}
+.tables-row{display:flex;flex-wrap:wrap;gap:.45rem;}
+.table-cell{cursor:pointer;border-radius:8px;padding:.7rem .5rem;text-align:center;font-size:.67rem;font-weight:600;transition:all .2s;border:2px solid transparent;min-width:95px;position:relative;}
+.table-cell:hover{transform:scale(1.06);filter:brightness(1.2);}
+.table-cell .cell-name{font-size:.8rem;font-weight:700;line-height:1.2;word-break:break-word;margin-bottom:.2rem;}
+.table-cell .cell-sub{font-size:.62rem;opacity:.8;margin-top:.1rem;}
+.table-cell .rename-hint{display:none;position:absolute;top:2px;right:3px;font-size:.6rem;opacity:.7;}
+.table-cell:hover .rename-hint{display:block;}
+.fill-bar{height:4px;background:rgba(255,255,255,.1);border-radius:2px;margin-top:.22rem;overflow:hidden;}
+.fill-bar-inner{height:100%;border-radius:2px;transition:width .3s;}
+.legend{display:flex;flex-wrap:wrap;gap:.7rem;margin-bottom:1.1rem;padding:.8rem;background:rgba(0,0,0,.2);border-radius:8px;}
+.legend-item{display:flex;align-items:center;gap:.35rem;font-size:.75rem;}
+.legend-dot{width:12px;height:12px;border-radius:3px;}
+/* Modal */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.78);z-index:100;align-items:center;justify-content:center;}
+.modal-overlay.open{display:flex;}
+.modal{background:var(--surface);border:1px solid rgba(212,175,55,.3);border-radius:16px;padding:1.7rem;width:90%;max-width:540px;max-height:88vh;overflow-y:auto;}
+.modal h3{color:var(--accent);font-size:1.15rem;margin-bottom:1.1rem;text-align:center;}
+.modal-info{display:flex;gap:.6rem;margin-bottom:1rem;font-size:.8rem;color:#94a3b8;flex-wrap:wrap;}
+.modal-info span{background:rgba(255,255,255,.05);padding:.22rem .55rem;border-radius:20px;}
+.guest-list{margin:.7rem 0;}
+.guest-item{display:flex;align-items:center;gap:.45rem;padding:.42rem .55rem;background:rgba(255,255,255,.05);border-radius:6px;margin-bottom:.3rem;font-size:.8rem;}
+.guest-item .guest-name{flex:1;}
+.btn-remove{background:none;border:none;color:var(--danger);cursor:pointer;font-size:.9rem;}
+.add-guest{display:flex;gap:.45rem;margin-top:.45rem;}
+/* Buttons */
+.btn{padding:.52rem 1rem;border-radius:6px;border:none;cursor:pointer;font-size:.8rem;font-weight:600;transition:all .2s;}
+.btn-primary{background:var(--accent);color:#1a1a2e;}
+.btn-primary:hover{background:#c9a227;}
+.btn-success{background:var(--success);color:#1a1a2e;}
+.btn-danger{background:var(--danger);color:#1a1a2e;}
+.btn-ghost{background:rgba(255,255,255,.06);color:var(--text);border:1px solid rgba(255,255,255,.1);}
+.btn-sm{padding:.3rem .65rem;font-size:.75rem;}
+.btn-row{display:flex;gap:.45rem;justify-content:flex-end;margin-top:.9rem;}
+/* Toggle */
+.toggle-wrap{display:flex;align-items:center;gap:.5rem;margin:.9rem 0;font-size:.83rem;}
+.toggle-switch{position:relative;width:44px;height:24px;cursor:pointer;}
+.toggle-switch input{opacity:0;width:0;height:0;}
+.toggle-slider{position:absolute;inset:0;background:rgba(255,255,255,.1);border-radius:24px;transition:.3s;}
+.toggle-slider::before{content:'';position:absolute;left:3px;top:3px;width:18px;height:18px;background:white;border-radius:50%;transition:.3s;}
+input:checked+.toggle-slider{background:var(--success);}
+input:checked+.toggle-slider::before{transform:translateX(20px);}
+/* Input */
+.input-field{width:100%;background:rgba(255,255,255,.05);border:1px solid rgba(212,175,55,.3);border-radius:6px;padding:.48rem;color:var(--text);font-size:.8rem;margin-bottom:.38rem;}
+.input-field:focus{outline:none;border-color:var(--accent);}
+.input-sm{width:75px;background:rgba(255,255,255,.05);border:1px solid rgba(212,175,55,.3);border-radius:5px;padding:.3rem .4rem;color:var(--text);font-size:.8rem;text-align:center;}
+.input-sm:focus{outline:none;border-color:var(--accent);}
+/* Progress */
+.progress-bar{background:rgba(255,255,255,.1);border-radius:10px;height:7px;overflow:hidden;margin:.38rem 0;}
+.progress-fill{height:100%;border-radius:10px;transition:width .5s;}
+/* Tables list */
+.table-list{width:100%;border-collapse:collapse;font-size:.8rem;}
+.table-list th{text-align:left;padding:.55rem;background:rgba(0,0,0,.3);color:#94a3b8;font-weight:500;border-bottom:1px solid rgba(255,255,255,.05);}
+.table-list td{padding:.5rem .55rem;border-bottom:1px solid rgba(255,255,255,.03);}
+.table-list tr:hover td{background:rgba(255,255,255,.02);}
+.badge{display:inline-block;padding:.1rem .42rem;border-radius:10px;font-size:.67rem;font-weight:600;}
+/* Bilan */
+.bilan-grid{display:grid;grid-template-columns:1fr 1fr;gap:1.3rem;}
+.bilan-total{background:linear-gradient(135deg,rgba(212,175,55,.2),rgba(212,175,55,.05));border:2px solid var(--accent);border-radius:12px;padding:1.3rem;text-align:center;margin-top:1.3rem;}
+.bilan-total .total-amount{font-size:2.2rem;font-weight:bold;}
+/* Drinks/Grillades */
+.products-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:.8rem;}
+.product-card{background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:.85rem;}
+.product-card h4{font-size:.85rem;margin-bottom:.55rem;color:var(--accent);}
+.drink-controls{display:flex;align-items:center;gap:.45rem;margin-top:.38rem;}
+.drink-controls button{width:27px;height:27px;border-radius:50%;border:none;cursor:pointer;font-size:1rem;font-weight:bold;display:flex;align-items:center;justify-content:center;}
+.btn-minus{background:rgba(252,129,129,.2);color:var(--danger);}
+.btn-plus{background:rgba(72,187,120,.2);color:var(--success);}
+.drink-count{flex:1;text-align:center;font-weight:bold;font-size:.95rem;}
+.sales-log{max-height:170px;overflow-y:auto;font-size:.76rem;}
+.sale-entry{display:flex;justify-content:space-between;padding:.26rem 0;border-bottom:1px solid rgba(255,255,255,.03);}
+/* Sub-tabs */
+.sub-tabs{display:flex;gap:.38rem;margin-bottom:.9rem;flex-wrap:wrap;}
+.sub-tab{padding:.38rem .85rem;border:1px solid rgba(212,175,55,.3);border-radius:20px;background:none;color:#94a3b8;cursor:pointer;font-size:.76rem;transition:all .2s;}
+.sub-tab.active{background:var(--accent);color:#1a1a2e;border-color:var(--accent);}
+/* Notification */
+.notification{position:fixed;top:16px;right:16px;background:var(--card);border:1px solid var(--accent);border-radius:8px;padding:.85rem 1.3rem;z-index:200;font-size:.8rem;transform:translateX(130%);transition:transform .3s;}
+.notification.show{transform:translateX(0);}
+.search-bar{width:100%;background:rgba(255,255,255,.05);border:1px solid rgba(212,175,55,.3);border-radius:8px;padding:.72rem 1rem;color:var(--text);font-size:.85rem;margin-bottom:.9rem;}
+.search-bar:focus{outline:none;border-color:var(--accent);}
+.chair-icon{font-size:1.3rem;display:block;margin-bottom:.18rem;}
+/* Fauteuil SVG plan de salle */
+.fauteuil-cell{cursor:pointer;border-radius:12px;padding:.55rem .45rem;text-align:center;font-size:.67rem;font-weight:600;transition:all .25s;border:2px solid transparent;min-width:100px;max-width:115px;position:relative;background:transparent;}
+.fauteuil-cell:hover{transform:scale(1.07);filter:brightness(1.25);}
+.fauteuil-cell .rename-hint{display:none;position:absolute;top:2px;right:4px;font-size:.6rem;opacity:.7;}
+.fauteuil-cell:hover .rename-hint{display:block;}
+.chair-svg-wrap{width:80px;height:90px;margin:0 auto .15rem;display:block;}
+.chair-svg-wrap svg{width:100%;height:100%;overflow:visible;filter:drop-shadow(0 4px 8px rgba(0,0,0,.55));}
+.fauteuil-cell .cell-name{font-size:.78rem;font-weight:700;line-height:1.2;word-break:break-word;margin-bottom:.12rem;}
+.fauteuil-cell .cell-sub{font-size:.62rem;opacity:.82;margin-top:.05rem;}
+/* Config table */
+.config-table{width:100%;border-collapse:collapse;font-size:.83rem;}
+.config-table th{padding:.6rem .8rem;background:rgba(0,0,0,.3);color:#94a3b8;font-weight:500;text-align:left;border-bottom:1px solid rgba(255,255,255,.05);}
+.config-table td{padding:.55rem .8rem;border-bottom:1px solid rgba(255,255,255,.04);vertical-align:middle;}
+.config-table tr:hover td{background:rgba(255,255,255,.02);}
+.counter-ctrl{display:flex;align-items:center;gap:.4rem;}
+.counter-ctrl button{width:28px;height:28px;border-radius:50%;border:none;cursor:pointer;font-size:1rem;font-weight:bold;background:rgba(212,175,55,.15);color:var(--accent);transition:all .2s;}
+.counter-ctrl button:hover{background:rgba(212,175,55,.3);}
+.counter-ctrl span{min-width:30px;text-align:center;font-weight:bold;font-size:1rem;}
+.info-box{background:rgba(237,137,54,.1);border:1px solid rgba(237,137,54,.3);border-radius:8px;padding:.9rem 1rem;margin-bottom:1rem;font-size:.8rem;color:var(--warning);}
+/* Name edit in modal */
+.name-edit-wrap{display:flex;align-items:center;gap:.5rem;margin-bottom:.9rem;background:rgba(212,175,55,.07);border:1px solid rgba(212,175,55,.2);border-radius:8px;padding:.6rem .8rem;}
+.name-edit-wrap label{font-size:.75rem;color:#94a3b8;white-space:nowrap;}
+.name-edit-wrap input{flex:1;background:transparent;border:none;color:var(--accent);font-size:.95rem;font-weight:bold;}
+.name-edit-wrap input:focus{outline:none;}
+@media(max-width:768px){.bilan-grid{grid-template-columns:1fr;}header h1{font-size:1.5rem;}.config-table{font-size:.75rem;}}
+@media print{nav,.btn,.modal-overlay,.notification{display:none!important;}body{background:white;color:black;}.card{border:1px solid #ccc;background:white;}header{background:white;}header h1{color:#333;text-shadow:none;}}
+/* ── LOGIN SCREEN ── */
+/* Login screen = modal overlay (hidden by default, shown on demand) */
+#loginScreen{display:none;position:fixed;inset:0;background:rgba(0,0,0,.82);z-index:1000;align-items:center;justify-content:center;}
+#loginScreen.open{display:flex;}
+/* ── VISIBILITÉ PAR RÔLE ── */
+/* SuperAdmin only */
+.superadmin-only{display:none!important;}
+body.is-superadmin .superadmin-only{display:revert!important;}
+/* Config : Responsable + SuperAdmin */
+.config-access{display:none!important;}
+body.role-responsable .config-access{display:revert!important;}
+body.is-superadmin .config-access{display:revert!important;}
+/* Config totale : Responsable + SuperAdmin (sauf nom association géré par isSuperAdmin) */
+.superadmin-config{display:none!important;}
+body.is-superadmin .superadmin-config{display:revert!important;}
+body.role-responsable .superadmin-config{display:revert!important;}
+/* Ventes : Vendeur + Responsable + SuperAdmin */
+.ventes-access{display:none!important;}
+body.is-superadmin .ventes-access{display:flex!important;}
+body.role-vendeur .ventes-access{display:flex!important;}
+body.role-responsable .ventes-access{display:flex!important;}
+/* Dépenses / écriture tables : Responsable + SuperAdmin */
+.responsable-write{display:none!important;}
+body.is-superadmin .responsable-write{display:flex!important;}
+body.role-responsable .responsable-write{display:flex!important;}
+/* Bilan export : Comptable + SuperAdmin */
+.comptable-write{display:none!important;}
+body.is-superadmin .comptable-write{display:flex!important;}
+body.role-comptable .comptable-write{display:flex!important;}
+/* Reset : Responsable + Comptable + SuperAdmin */
+.reset-access{display:none!important;}
+body.is-superadmin .reset-access{display:flex!important;}
+body.role-responsable .reset-access{display:flex!important;}
+body.role-comptable .reset-access{display:flex!important;}
+/* Badge lecture : caché toujours */
+#readOnlyBadge{display:none!important;}
+/* Boutons rôle dans nav */
+.role-login-btn{background:rgba(255,255,255,.05);border:1px solid var(--rc,.5);border-radius:6px;color:var(--rc,#94a3b8);cursor:pointer;font-size:.72rem;padding:.32rem .62rem;white-space:nowrap;transition:all .2s;}
+.role-login-btn:hover{background:rgba(255,255,255,.12);}
+#roleLoginBtns{display:flex;}
+body.is-authenticated #roleLoginBtns{display:none!important;}
+/* Nav tabs : cachés par défaut, affichés selon rôle via JS (pas de !important — géré par inline style) */
+.nav-tab{display:none;}
+#roleBadge { display:inline-flex;align-items:center;gap:.35rem;font-size:.72rem;padding:.2rem .7rem;border-radius:20px;background:rgba(0,0,0,.3); }
+.login-box{background:#16213e;border:1px solid rgba(212,175,55,.3);border-radius:20px;padding:2.5rem;width:90%;max-width:380px;text-align:center;}
+.login-box h2{color:var(--accent);font-size:1.5rem;margin-bottom:.4rem;letter-spacing:2px;}
+.login-box p{color:#94a3b8;font-size:.82rem;margin-bottom:1.8rem;}
+.login-input{width:100%;background:rgba(255,255,255,.07);border:1px solid rgba(212,175,55,.3);border-radius:8px;padding:.75rem 1rem;color:var(--text);font-size:.92rem;margin-bottom:.8rem;outline:none;}
+.login-input:focus{border-color:var(--accent);}
+.login-btn{width:100%;background:var(--accent);color:#1a1a2e;border:none;border-radius:8px;padding:.85rem;font-size:.95rem;font-weight:700;cursor:pointer;margin-top:.4rem;transition:all .2s;}
+.login-btn:hover{background:#c9a227;}
+#loginError{color:var(--danger);font-size:.78rem;margin-top:.7rem;min-height:1rem;}
+.login-badge{display:inline-block;background:rgba(212,175,55,.1);border:1px solid rgba(212,175,55,.2);border-radius:20px;padding:.3rem .9rem;font-size:.72rem;color:#94a3b8;margin-bottom:1.5rem;}
+/* ── USER BAR ── */
+#userBar{display:none;background:rgba(0,0,0,.25);border-bottom:1px solid rgba(212,175,55,.15);padding:.4rem 1.5rem;font-size:.75rem;color:#94a3b8;display:flex;justify-content:space-between;align-items:center;}
+#userBar span{color:var(--accent);}
+#userBar button{background:rgba(252,129,129,.15);color:var(--danger);border:1px solid rgba(252,129,129,.25);border-radius:6px;padding:.2rem .7rem;cursor:pointer;font-size:.72rem;}
+.sync-indicator{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--success);margin-right:.4rem;animation:pulse 2s infinite;}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+</style>
+</head>
+<body>
+
+<!-- ÉCRAN DE CONNEXION -->
+<div id="loginScreen">
+  <div class="login-box">
+    <div style="font-size:2.5rem;margin-bottom:.5rem" id="loginRoleEmoji">💃🕺</div>
+    <h2 id="headerNameLogin">PERLES BANGOU</h2>
+    <div id="loginRoleBadge" style="display:inline-flex;align-items:center;gap:.4rem;margin:.5rem 0 .9rem;padding:.35rem 1rem;border-radius:20px;font-size:.82rem;font-weight:600;background:rgba(0,0,0,.3);border:1px solid rgba(255,255,255,.1);color:#94a3b8">
+      🔐 Sélectionnez un rôle
+    </div>
+    <input type="email" class="login-input" id="loginEmail" placeholder="Adresse e-mail" autocomplete="email">
+    <input type="password" class="login-input" id="loginPassword" placeholder="Mot de passe" autocomplete="current-password" onkeypress="if(event.key==='Enter')login()">
+    <button class="login-btn" onclick="login()">Se connecter</button>
+    <div id="loginError"></div>
+    <button onclick="hideLogin()" style="margin-top:.8rem;background:none;border:none;color:#94a3b8;font-size:.8rem;cursor:pointer;text-decoration:underline">Continuer en mode lecture →</button>
+  </div>
+</div>
+
+<!-- BARRE UTILISATEUR CONNECTÉ -->
+<div id="userBar">
+  <div><span class="sync-indicator"></span>Synchronisé en temps réel &bull; Connecté : <span id="userEmail"></span></div>
+  <button onclick="logout()">⏻ Déconnexion</button>
+</div>
+
+<header>
+  <div style="font-size:.62rem;letter-spacing:3px;color:#94a3b8;margin-bottom:.3rem">ASSOCIATION</div>
+  <h1 id="headerName">💃🕺 PERLES BANGOU 💃🕺</h1>
+  <p id="headerInfo">Soirée de Gala &bull; 10 Octobre 2026 &bull; 14 rue de la pointe, 93130 Noisy-Le-Sec</p>
+  <p style="font-size:.6rem;color:#4a5568;margin-top:.4rem;letter-spacing:.5px">
+    Développé par <strong style="color:#64748b">G. FONGA</strong> &bull;
+    <a href="mailto:fongagilbert@gmail.com" style="color:#64748b;text-decoration:none">fongagilbert@gmail.com</a>
+  </p>
+</header>
+<nav>
+  <button class="nav-tab" data-section="dashboard" onclick="showSection('dashboard')">📊 Tableau de bord</button>
+  <button class="nav-tab" data-section="config" onclick="showSection('config')">⚙️ Configuration</button>
+  <button class="nav-tab" data-section="plan" onclick="showSection('plan')">🗺️ Plan de salle</button>
+  <button class="nav-tab" data-section="gestion" onclick="showSection('gestion')">👥 Gestion tables</button>
+  <button class="nav-tab" data-section="produits" onclick="showSection('produits')">🥂 Ventes</button>
+  <button class="nav-tab" data-section="statistiques" onclick="showSection('statistiques')">📈 Statistiques</button>
+  <button class="nav-tab" data-section="bilan" onclick="showSection('bilan')">💰 Bilan</button>
+  <button class="nav-tab" data-section="journaux" onclick="showSection('journaux')">📋 Journaux</button>
+  <div id="roleLoginBtns" style="display:flex;gap:.28rem;margin-left:auto;align-items:center;padding:.3rem .5rem">
+    <button onclick="showLogin('membre')"     class="role-login-btn" style="--rc:#a78bfa">👤 Membre</button>
+    <button onclick="showLogin('vendeur')"    class="role-login-btn" style="--rc:#48bb78">🛒 Vendeur</button>
+    <button onclick="showLogin('comptable')"  class="role-login-btn" style="--rc:#63b3ed">📒 Comptable</button>
+    <button onclick="showLogin('responsable')" class="role-login-btn" style="--rc:#ed8936">👔 Responsable</button>
+    <button onclick="showLogin('superadmin')" class="role-login-btn" style="--rc:#d4af37">🔑 Super Admin</button>
+  </div>
+</nav>
+
+<!-- ÉCRAN D'ACCUEIL (non connecté) -->
+<div id="welcome" class="section active">
+  <div style="max-width:700px;margin:3rem auto;text-align:center;padding:0 1rem">
+    <div style="font-size:3.5rem;margin-bottom:1rem">💃🕺</div>
+    <h2 style="color:var(--accent);font-size:1.6rem;letter-spacing:2px;margin-bottom:.6rem">GESTION SOIRÉE GALA</h2>
+    <p style="color:#94a3b8;font-size:.9rem;margin-bottom:2.5rem">Connectez-vous avec votre rôle pour accéder à l'application</p>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:1rem;margin-bottom:2rem">
+      <div onclick="showLogin('membre')" style="cursor:pointer;background:rgba(167,139,250,.1);border:1px solid rgba(167,139,250,.3);border-radius:14px;padding:1.4rem .8rem;transition:all .2s" onmouseover="this.style.background='rgba(167,139,250,.2)'" onmouseout="this.style.background='rgba(167,139,250,.1)'">
+        <div style="font-size:2rem;margin-bottom:.5rem">👤</div>
+        <div style="color:#a78bfa;font-weight:700;font-size:.9rem">Membre</div>
+        <div style="color:#94a3b8;font-size:.72rem;margin-top:.3rem">Tableau de bord</div>
+      </div>
+      <div onclick="showLogin('vendeur')" style="cursor:pointer;background:rgba(72,187,120,.1);border:1px solid rgba(72,187,120,.3);border-radius:14px;padding:1.4rem .8rem;transition:all .2s" onmouseover="this.style.background='rgba(72,187,120,.2)'" onmouseout="this.style.background='rgba(72,187,120,.1)'">
+        <div style="font-size:2rem;margin-bottom:.5rem">🛒</div>
+        <div style="color:#48bb78;font-weight:700;font-size:.9rem">Vendeur</div>
+        <div style="color:#94a3b8;font-size:.72rem;margin-top:.3rem">Saisie des ventes</div>
+      </div>
+      <div onclick="showLogin('comptable')" style="cursor:pointer;background:rgba(99,179,237,.1);border:1px solid rgba(99,179,237,.3);border-radius:14px;padding:1.4rem .8rem;transition:all .2s" onmouseover="this.style.background='rgba(99,179,237,.2)'" onmouseout="this.style.background='rgba(99,179,237,.1)'">
+        <div style="font-size:2rem;margin-bottom:.5rem">📒</div>
+        <div style="color:#63b3ed;font-weight:700;font-size:.9rem">Comptable</div>
+        <div style="color:#94a3b8;font-size:.72rem;margin-top:.3rem">Lecture + Bilan</div>
+      </div>
+      <div onclick="showLogin('responsable')" style="cursor:pointer;background:rgba(237,137,54,.1);border:1px solid rgba(237,137,54,.3);border-radius:14px;padding:1.4rem .8rem;transition:all .2s" onmouseover="this.style.background='rgba(237,137,54,.2)'" onmouseout="this.style.background='rgba(237,137,54,.1)'">
+        <div style="font-size:2rem;margin-bottom:.5rem">👔</div>
+        <div style="color:#ed8936;font-weight:700;font-size:.9rem">Responsable</div>
+        <div style="color:#94a3b8;font-size:.72rem;margin-top:.3rem">Lecture + Config</div>
+      </div>
+      <div onclick="showLogin('superadmin')" style="cursor:pointer;background:rgba(212,175,55,.1);border:1px solid rgba(212,175,55,.3);border-radius:14px;padding:1.4rem .8rem;transition:all .2s" onmouseover="this.style.background='rgba(212,175,55,.2)'" onmouseout="this.style.background='rgba(212,175,55,.1)'">
+        <div style="font-size:2rem;margin-bottom:.5rem">🔑</div>
+        <div style="color:#d4af37;font-weight:700;font-size:.9rem">Super Admin</div>
+        <div style="color:#94a3b8;font-size:.72rem;margin-top:.3rem">Accès complet</div>
+      </div>
+    </div>
+    <p style="color:#4a5568;font-size:.75rem">Une connexion internet est requise • Données synchronisées en temps réel</p>
+  </div>
+</div>
+
+<!-- DASHBOARD -->
+<div id="dashboard" class="section">
+  <div class="stats-grid" id="dashboardStats"></div>
+  <div class="card">
+    <h2>⚡ Actions rapides</h2>
+    <div style="display:flex;gap:.7rem;flex-wrap:wrap">
+      <button class="btn btn-primary config-access" onclick="showSection('config')">⚙️ Configuration</button>
+      <button class="btn btn-ghost" onclick="showSection('plan')">🗺️ Plan de salle</button>
+      <button class="btn btn-ghost ventes-access" onclick="showSection('produits')">🥂 Ventes</button>
+      <button class="btn btn-ghost" onclick="window.print()">🖨️ Imprimer</button>
+      <button class="btn btn-ghost superadmin-only" onclick="exportData()">💾 Exporter</button>
+      <button class="btn reset-access" style="background:rgba(252,129,129,.12);color:var(--danger);border:1px solid rgba(252,129,129,.25)" onclick="confirmReset()">🔄 Réinitialiser</button>
+    </div>
+  </div>
+  <div class="card"><h2>📋 Remplissage par catégorie</h2><div id="quickOccupancy"></div></div>
+</div>
+
+<!-- CONFIGURATION -->
+<div id="config" class="section">
+
+  <!-- Informations de l'événement -->
+  <div class="card config-access">
+    <h2>🎪 Informations de l'événement</h2>
+    <p style="font-size:.78rem;color:#94a3b8;margin-bottom:1rem">Ces informations s'affichent dans l'en-tête de l'application et sont visibles par tous.</p>
+    <div style="display:grid;gap:.9rem">
+      <div>
+        <label style="font-size:.78rem;color:#94a3b8;display:block;margin-bottom:.35rem">🏛️ Nom de l'association</label>
+        <input id="evAssociationName" type="text" placeholder="Ex : PERLES BANGOU"
+          style="width:100%;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.15);border-radius:8px;padding:.6rem .9rem;color:var(--text);font-size:.88rem">
+      </div>
+      <div>
+        <label style="font-size:.78rem;color:#94a3b8;display:block;margin-bottom:.35rem">📅 Date de la soirée</label>
+        <input id="evEventDate" type="text" placeholder="Ex : 10 Octobre 2026"
+          style="width:100%;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.15);border-radius:8px;padding:.6rem .9rem;color:var(--text);font-size:.88rem">
+      </div>
+      <div>
+        <label style="font-size:.78rem;color:#94a3b8;display:block;margin-bottom:.35rem">📍 Adresse / Lieu</label>
+        <input id="evAddress" type="text" placeholder="Ex : 14 rue de la pointe, 93130 Noisy-Le-Sec"
+          style="width:100%;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.15);border-radius:8px;padding:.6rem .9rem;color:var(--text);font-size:.88rem">
+      </div>
+    </div>
+    <div style="margin-top:1rem;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem">
+      <span id="evReadOnlyNote" style="display:none;font-size:.75rem;color:#fc8181">🔒 Nom de l'association réservé au super administrateur</span>
+      <button id="evSaveBtn" class="btn btn-primary" onclick="saveEventInfo()">💾 Enregistrer</button>
+    </div>
+  </div>
+
+  <div class="card config-access">
+    <h2>👥 Gestion des utilisateurs &amp; rôles</h2>
+    <p style="font-size:.78rem;color:#94a3b8;margin-bottom:1rem">Créez un compte et attribuez un rôle. Le compte est automatiquement enregistré dans Firebase Authentication.</p>
+    <div style="display:grid;gap:.65rem;margin-bottom:.9rem">
+      <div style="display:flex;gap:.65rem;flex-wrap:wrap">
+        <input id="roleEmail" type="email" placeholder="Email de l'utilisateur" style="flex:2;min-width:180px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.15);border-radius:8px;padding:.6rem .9rem;color:var(--text);font-size:.85rem">
+        <select id="roleSelect" style="flex:1;min-width:130px;background:#0f3460;border:1px solid rgba(212,175,55,.3);border-radius:8px;padding:.6rem;color:var(--text);font-size:.85rem">
+          <option value="membre">👤 Membre</option>
+          <option value="vendeur">🛒 Vendeur</option>
+          <option value="comptable">📒 Comptable</option>
+          <option value="responsable">👔 Responsable</option>
+        </select>
+      </div>
+      <div style="display:flex;gap:.65rem;align-items:center;flex-wrap:wrap">
+        <div style="position:relative;flex:2;min-width:180px">
+          <input id="rolePassword" type="password" placeholder="Mot de passe" style="width:100%;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.15);border-radius:8px;padding:.6rem 2.5rem .6rem .9rem;color:var(--text);font-size:.85rem">
+          <button onclick="togglePwdVisibility()" title="Afficher/masquer" style="position:absolute;right:.5rem;top:50%;transform:translateY(-50%);background:none;border:none;color:#94a3b8;cursor:pointer;font-size:1rem;padding:0" id="pwdToggleBtn">👁️</button>
+        </div>
+        <button class="btn btn-primary" onclick="assignRole()" style="white-space:nowrap">➕ Créer &amp; Attribuer</button>
+      </div>
+      <div id="roleFormMsg" style="font-size:.76rem;min-height:1.1rem"></div>
+    </div>
+    <div id="rolesList"></div>
+  </div>
+
+  <div class="card superadmin-config">
+    <h2>⚙️ Configuration de la salle</h2>
+    <div class="info-box">⚠️ Vous pouvez modifier le nombre, la capacité et le prix de chaque catégorie. Ajouter des places crée de nouvelles tables. Supprimer retire les dernières tables <strong>vides uniquement</strong>.</div>
+
+    <!-- PARAMÈTRES PAR DÉFAUT DE CATÉGORIE -->
+    <div style="background:rgba(212,175,55,.08);border:1px solid rgba(212,175,55,.2);border-radius:8px;padding:1rem;margin-bottom:1.5rem">
+      <h3 style="font-size:1rem;color:#d4af37;margin-bottom:1rem;display:flex;align-items:center;gap:.4rem">⚙️ Paramètres par défaut (pour nouvelles tables)</h3>
+      <div style="overflow-x:auto">
+        <table style="width:100%;border-collapse:collapse;font-size:.85rem">
+          <thead>
+            <tr style="background:rgba(212,175,55,.15);border-bottom:1px solid rgba(212,175,55,.3)">
+              <th style="padding:.5rem;text-align:left;color:#d4af37;font-weight:700">Catégorie</th>
+              <th style="padding:.5rem;text-align:center;color:#d4af37;font-weight:700">Capacité défaut</th>
+              <th style="padding:.5rem;text-align:center;color:#d4af37;font-weight:700">Prix défaut</th>
+              <th style="padding:.5rem;text-align:center;color:#d4af37;font-weight:700">Ajouter/Retirer</th>
+            </tr>
+          </thead>
+          <tbody id="defaultParamsBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div style="overflow-x:auto">
+      <table class="config-table">
+        <thead>
+          <tr>
+            <th>Nom</th>
+            <th>Places</th>
+            <th>Prix unitaire</th>
+            <th>CA potentiel</th>
+          </tr>
+        </thead>
+        <tbody id="configTableBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- BOISSONS PAR DÉFAUT -->
+  <div class="card superadmin-config">
+    <h2>🍷 Boissons incluses par défaut (Tables de 10)</h2>
+    <p style="font-size:.78rem;color:#94a3b8;margin-bottom:1rem">Configurez les 3 groupes de boissons par défaut pour chaque catégorie. Chaque table créée recevra automatiquement ces groupes (modifiables individuellement après).</p>
+    <div class="sub-tabs">
+      <button class="sub-tab active" onclick="filterDrinksCat('platine',this)">💎 Platine</button>
+      <button class="sub-tab" onclick="filterDrinksCat('or',this)">🥇 Or</button>
+      <button class="sub-tab" onclick="filterDrinksCat('argent',this)">🥈 Argent</button>
+    </div>
+    <div id="drinksConfigContainer" style="background:rgba(72,187,120,.06);border:1px solid rgba(72,187,120,.2);border-radius:8px;padding:1rem">
+      <!-- Rendu par JavaScript -->
+    </div>
+  </div>
+
+  <div class="card superadmin-config">
+    <h2>🏷️ Noms personnalisés des tables &amp; fauteuils</h2>
+    <p style="font-size:.78rem;color:#94a3b8;margin-bottom:.9rem">Cliquez sur une table dans la colonne <strong>"Nom affiché"</strong> pour la renommer. Le nom personnalisé remplace le nom par défaut partout dans l'application.</p>
+    <div class="sub-tabs">
+      <button class="sub-tab active" onclick="filterConfigNames('all',this)">Toutes</button>
+      <button class="sub-tab" onclick="filterConfigNames('prestige',this)">👑 Prestige</button>
+      <button class="sub-tab" onclick="filterConfigNames('privilege',this)">⭐ Privilège</button>
+      <button class="sub-tab" onclick="filterConfigNames('platine',this)">🔷 Platine</button>
+      <button class="sub-tab" onclick="filterConfigNames('or',this)">🟡 Or</button>
+      <button class="sub-tab" onclick="filterConfigNames('argent',this)">⚪ Argent</button>
+    </div>
+    <div style="overflow-x:auto">
+      <table class="table-list">
+        <thead><tr><th>ID par défaut</th><th>Catégorie</th><th>Nom affiché (cliquez pour modifier)</th><th>Prix</th><th>Cap.</th></tr></thead>
+        <tbody id="namesTableBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- PLAN DE SALLE -->
+<div id="plan" class="section">
+  <div class="card">
+    <h2>🗺️ Plan de salle — Soirée Gala PERLES BANGOU</h2>
+    <div class="legend">
+      <div class="legend-item"><div class="legend-dot" style="background:#8B0000"></div>Prestige</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#B8860B"></div>Privilège</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#708090"></div>Platine</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#DAA520"></div>Or</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#A8A9AD"></div>Argent</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--success)"></div>Complet</div>
+    </div>
+    <div class="scene-label">🎭 &nbsp; S C È N E &nbsp; 🎭</div>
+    <div id="salleplan"></div>
+  </div>
+</div>
+
+<!-- GESTION -->
+<div id="gestion" class="section">
+  <div class="card">
+    <h2>👥 Gestion des tables &amp; invités</h2>
+    <input type="text" class="search-bar" placeholder="🔍 Rechercher invité ou table..." oninput="filterTables(this.value)">
+    <div class="sub-tabs">
+      <button class="sub-tab active" onclick="filterCat('all',this)">Toutes</button>
+      <button class="sub-tab" onclick="filterCat('prestige',this)">👑 Prestige</button>
+      <button class="sub-tab" onclick="filterCat('privilege',this)">⭐ Privilège</button>
+      <button class="sub-tab" onclick="filterCat('platine',this)">🔷 Platine</button>
+      <button class="sub-tab" onclick="filterCat('or',this)">🟡 Or</button>
+      <button class="sub-tab" onclick="filterCat('argent',this)">⚪ Argent</button>
+      <button class="sub-tab" onclick="filterCat('unpaid',this)">⚠️ Impayés</button>
+    </div>
+    <div style="overflow-x:auto">
+      <table class="table-list">
+        <thead><tr><th>Table</th><th>Catégorie</th><th>Prix</th><th>Places</th><th>Remplissage</th><th>Paiement (cliquer pour changer)</th><th>Invités</th></tr></thead>
+        <tbody id="tablesBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- PRODUITS (BOISSONS + GRILLADES) -->
+<div id="produits" class="section">
+  <div class="stats-grid" id="produitsStats"></div>
+  <div class="sub-tabs" style="margin-bottom:1rem">
+    <button class="sub-tab active" id="tabBoissons" onclick="switchProdTab('boisson',this)">🥂 Boissons</button>
+    <button class="sub-tab" id="tabGrillades" onclick="switchProdTab('grillade',this)">🍖 Grillades</button>
+    <button class="sub-tab" id="tabTous" onclick="switchProdTab('all',this)">📦 Tous</button>
+  </div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:1.3rem">
+    <div class="card">
+      <h2 id="stockTitle">📦 Stock</h2>
+      <p style="font-size:.76rem;color:#94a3b8;margin-bottom:.7rem">Définissez stocks et prix — quantités à ajuster selon vos achats</p>
+      <div id="produitsInventory"></div>
+      <div style="margin-top:.9rem;border-top:1px solid rgba(255,255,255,.06);padding-top:.9rem">
+        <p style="font-size:.8rem;color:var(--accent);margin-bottom:.55rem">➕ Ajouter un article</p>
+        <input type="text" class="input-field" id="newProdName" placeholder="Nom de l'article">
+        <div style="display:flex;gap:.45rem;margin-bottom:.4rem">
+          <input type="number" class="input-field" id="newProdPrice" placeholder="Prix €" min="0" step=".5" style="margin:0;flex:1">
+          <select class="input-field" id="newProdCat" style="margin:0;flex:1">
+            <option value="boisson">🥂 Boisson</option>
+            <option value="grillade">🍖 Grillade</option>
+          </select>
+        </div>
+        <button class="btn btn-primary" style="width:100%" onclick="addProduct()">Ajouter l'article</button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>💳 Point de vente</h2>
+      <p style="font-size:.76rem;color:#94a3b8;margin-bottom:.7rem">Enregistrez les ventes en temps réel</p>
+      <div id="salesInterface"></div>
+      <div style="margin-top:.9rem;border-top:1px solid rgba(255,255,255,.06);padding-top:.9rem">
+        <p style="font-size:.8rem;color:var(--accent);margin-bottom:.45rem">🧾 Historique des ventes</p>
+        <div class="sales-log" id="salesLog"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- STATISTIQUES -->
+<div id="statistiques" class="section">
+  <div class="stats-grid" id="fullStats"></div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:1.3rem">
+    <div class="card"><h2>📊 Remplissage par catégorie</h2><div id="occupancyBars"></div></div>
+    <div class="card"><h2>💰 Recettes par catégorie</h2><div id="revenueBars"></div></div>
+  </div>
+  <div class="card">
+    <h2>📋 Tableau de contrôle détaillé</h2>
+    <div style="overflow-x:auto">
+      <table class="table-list">
+        <thead><tr><th>Catégorie</th><th>Tables</th><th>Capacité</th><th>Occupés</th><th>% Remplissage</th><th>CA Attendu</th><th>CA Encaissé</th></tr></thead>
+        <tbody id="statsTableBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- BILAN -->
+<div id="bilan" class="section">
+  <div class="card">
+    <h2>💰 Bilan Financier — Soirée Gala PERLES BANGOU</h2>
+    <p style="font-size:.76rem;color:#94a3b8;margin-bottom:1.3rem">10 Octobre 2026 &bull; 14 rue de la pointe, 93130 Noisy-Le-Sec</p>
+    <div class="bilan-grid">
+      <div><h3 style="color:var(--accent);margin-bottom:.85rem">🎪 Recettes des places</h3><div id="tableRevenue"></div></div>
+      <div>
+        <h3 style="color:var(--accent);margin-bottom:.85rem">🛒 Recettes produits</h3>
+        <div id="drinkRevenue"></div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:1.3rem;background:rgba(0,0,0,.3)">
+      <h2>📊 Dépenses de la fête</h2>
+      <div id="expensesSection"></div>
+      <div class="responsable-write" style="display:flex;gap:.45rem;margin-top:.75rem;flex-wrap:wrap">
+        <input type="text" class="input-field" id="expenseLabel" placeholder="Libellé" style="margin:0;flex:2;min-width:130px">
+        <input type="number" class="input-field" id="expenseAmount" placeholder="Montant €" style="margin:0;flex:1;min-width:85px">
+        <button class="btn btn-primary" onclick="addExpense()">Ajouter</button>
+      </div>
+    </div>
+    <div class="bilan-total" id="bilanTotal"></div>
+  </div>
+  <div style="text-align:right;margin-top:.7rem">
+    <button class="btn btn-primary" onclick="window.print()">🖨️ Imprimer le bilan</button>
+  </div>
+</div>
+
+<!-- JOURNAUX -->
+<div id="journaux" class="section">
+  <div class="card">
+    <h2>📋 Journaux d'activité</h2>
+    <p style="font-size:.78rem;color:#94a3b8;margin-bottom:1rem">Historique de toutes les actions effectuées dans l'application par tous les utilisateurs.</p>
+    <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:1rem">
+      <button class="sub-tab active" onclick="filterLogs('all',this)">Tout</button>
+      <button class="sub-tab" onclick="filterLogs('add',this)">✅ Ajouts</button>
+      <button class="sub-tab" onclick="filterLogs('remove',this)">🔴 Retraits</button>
+      <button class="sub-tab" onclick="filterLogs('edit',this)">✏️ Modifications</button>
+    </div>
+    <div id="logsContainer"></div>
+  </div>
+</div>
+
+<!-- MODAL TABLE -->
+<div class="modal-overlay" id="tableModal">
+  <div class="modal">
+    <h3 id="modalTitle"></h3>
+    <!-- Nom personnalisé -->
+    <div class="name-edit-wrap">
+      <label>✏️ Nom affiché :</label>
+      <input type="text" id="modalCustomName" placeholder="Laisser vide = nom par défaut">
+    </div>
+    <div class="modal-info" id="modalInfo"></div>
+    <!-- Prix individuel (pour fauteuils ET tables de 10) -->
+    <div id="modalPriceWrap" style="display:none;margin-bottom:.85rem">
+      <div style="display:flex;align-items:center;gap:.55rem;background:rgba(212,175,55,.07);border:1px solid rgba(212,175,55,.25);border-radius:8px;padding:.6rem .85rem">
+        <span style="font-size:.8rem">💶</span>
+        <label style="font-size:.75rem;color:#94a3b8;white-space:nowrap" id="modalPriceLabel">Tarif de ce fauteuil :</label>
+        <input type="number" id="modalPrice" min="0" step="50"
+          style="flex:1;max-width:110px;background:rgba(255,255,255,.06);border:1px solid rgba(212,175,55,.4);border-radius:5px;padding:.35rem .5rem;color:var(--accent);font-size:.9rem;font-weight:700;text-align:right">
+        <span style="font-size:.82rem;color:var(--accent);font-weight:600">€</span>
+      </div>
+    </div>
+    <!-- Capacité individuelle (fauteuils ET tables de 10) -->
+    <div id="modalCapacityWrap" style="display:none;margin-bottom:.85rem">
+      <div style="display:flex;align-items:center;gap:.55rem;background:rgba(72,187,120,.07);border:1px solid rgba(72,187,120,.25);border-radius:8px;padding:.6rem .85rem">
+        <span style="font-size:.8rem">👥</span>
+        <label style="font-size:.75rem;color:#94a3b8;white-space:nowrap" id="modalCapacityLabel">Places assises :</label>
+        <input type="number" id="modalCapacity" min="1" max="50" step="1"
+          style="flex:1;max-width:80px;background:rgba(255,255,255,.06);border:1px solid rgba(72,187,120,.4);border-radius:5px;padding:.35rem .5rem;color:#48bb78;font-size:.9rem;font-weight:700;text-align:right"
+          onchange="updateSeatNumberingPreview()" oninput="updateSeatNumberingPreview()">
+      </div>
+    </div>
+    <!-- Numérotation flexible des places -->
+    <div id="modalSeatNumberingWrap" style="display:none;margin-bottom:.85rem">
+      <div style="background:rgba(100,200,255,.08);border:1px solid rgba(100,200,255,.3);border-radius:8px;padding:.65rem">
+        <label style="font-size:.85rem;color:#63b3ed;font-weight:700;display:block;margin-bottom:.55rem">🎟️ Numérotation des places</label>
+        <div style="display:flex;gap:.5rem;align-items:center;margin-bottom:.5rem">
+          <label style="font-size:.75rem;color:#94a3b8;flex:1">Numéro de départ :</label>
+          <input type="number" id="modalSeatStart" min="1" step="1"
+            style="width:60px;padding:.3rem;background:rgba(255,255,255,.06);border:1px solid rgba(100,200,255,.4);border-radius:5px;color:#63b3ed;font-size:.85rem;font-weight:600;text-align:center"
+            onchange="updateSeatNumberingPreview()" oninput="updateSeatNumberingPreview()">
+        </div>
+        <div style="font-size:.75rem;color:#94a3b8;padding:.3rem;background:rgba(0,0,0,.2);border-radius:4px">
+          <span id="seatNumberingPreview">Places: 01-10</span>
+        </div>
+      </div>
+    </div>
+    <!-- Boissons incluses — éditable directement -->
+    <div id="modalDrinksWrap" style="margin-bottom:.85rem;background:rgba(72,187,120,.08);border:1px solid rgba(72,187,120,.3);border-radius:8px;padding:.65rem">
+      <label style="font-size:.85rem;color:#48bb78;font-weight:700;display:block;margin-bottom:.55rem">🍷 Boissons incluses dans le prix (modifiables)</label>
+      <div id="modalDrinksList" style="background:rgba(15,52,96,.6);border:1px solid rgba(72,187,120,.2);border-radius:6px;padding:.5rem;max-height:150px;overflow-y:auto"></div>
+    </div>
+    <div class="toggle-wrap">
+      <label class="toggle-switch">
+        <input type="checkbox" id="tablePaid" onchange="updatePaidLabel()">
+        <span class="toggle-slider"></span>
+      </label>
+      <span id="paidLabel">Table non réglée</span>
+    </div>
+    <p style="font-size:.8rem;color:#94a3b8;margin-bottom:.38rem">Liste des invités :</p>
+    <div class="guest-list" id="guestList"></div>
+    <div class="add-guest">
+      <input type="text" class="input-field" id="newGuestName" placeholder="Nom de l'invité..." style="margin:0" onkeypress="if(event.key==='Enter')addGuest()">
+      <button class="btn btn-success" onclick="addGuest()">Ajouter</button>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-ghost" onclick="closeModal()">Fermer</button>
+      <button class="btn btn-primary" onclick="saveModal()">✅ Sauvegarder</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL NOM INLINE (config) -->
+<div class="modal-overlay" id="nameModal">
+  <div class="modal" style="max-width:400px">
+    <h3>✏️ Renommer la table</h3>
+    <p style="font-size:.8rem;color:#94a3b8;margin-bottom:1rem" id="nameModalDefault"></p>
+    <input type="text" class="input-field" id="nameModalInput" placeholder="Nom personnalisé (vide = nom par défaut)">
+    <div class="btn-row">
+      <button class="btn btn-ghost" onclick="closeNameModal()">Annuler</button>
+      <button class="btn btn-primary" onclick="saveCustomName()">✅ Enregistrer</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ MODAL RÉINITIALISATION SÉCURISÉE (2 admins requis) ══ -->
+<div class="modal-overlay" id="resetModal">
+  <div class="modal" style="max-width:480px;border:2px solid var(--danger)">
+    <h3 style="color:var(--danger);text-align:center;margin-bottom:1.2rem">🔐 Réinitialisation Sécurisée</h3>
+
+    <!-- ÉTAPE 1 : Initiateur génère le code -->
+    <div id="resetStep1">
+      <div class="info-box" style="border-color:rgba(252,129,129,.4);background:rgba(252,129,129,.08);margin-bottom:1.2rem">
+        ⚠️ Cette action supprime <strong>toutes les données</strong> de façon irréversible.<br>
+        La validation de <strong>2 administrateurs distincts</strong> est obligatoire.
+      </div>
+      <p style="text-align:center;color:#94a3b8;font-size:.88rem;margin-bottom:.8rem">
+        Votre code de sécurité — transmettez-le au second administrateur :
+      </p>
+      <div style="text-align:center;background:rgba(252,129,129,.08);border:2px dashed rgba(252,129,129,.4);border-radius:.75rem;padding:1.25rem;margin-bottom:1.2rem">
+        <div id="resetCodeDisplay" style="font-size:2.8rem;font-weight:900;letter-spacing:.6rem;color:var(--danger);font-family:monospace">------</div>
+        <div style="font-size:.72rem;color:#666;margin-top:.4rem">⏱️ Valide 15 minutes</div>
+      </div>
+      <p style="font-size:.80rem;color:#94a3b8;text-align:center;margin-bottom:1.4rem">
+        Envoyez ce code par message ou communiquez-le verbalement.<br>
+        Le second admin le saisira depuis <strong>son propre appareil</strong>.
+      </p>
+      <div class="btn-row">
+        <button class="btn btn-ghost" onclick="cancelReset()">Annuler</button>
+        <button class="btn" style="background:var(--danger)" onclick="initiateReset()">🔐 Initier la réinitialisation</button>
+      </div>
+    </div>
+
+    <!-- ÉTAPE 2a : Initiateur attend la validation -->
+    <div id="resetStep2Waiting" style="display:none;text-align:center">
+      <div style="font-size:3.5rem;margin:1rem 0">⏳</div>
+      <p style="color:#ccc;font-size:.95rem;margin-bottom:.5rem">En attente du second administrateur…</p>
+      <p id="resetWaitingInfo" style="color:#94a3b8;font-size:.8rem;margin-bottom:1.5rem"></p>
+      <p style="color:#666;font-size:.78rem;margin-bottom:1.5rem">
+        Le second admin reçoit une notification dans son application.<br>
+        Cette fenêtre se fermera automatiquement à la confirmation.
+      </p>
+      <button class="btn btn-ghost" onclick="cancelReset()">Annuler la demande</button>
+    </div>
+
+    <!-- ÉTAPE 2b : Validateur saisit le code -->
+    <div id="resetStep2Validator" style="display:none">
+      <p style="text-align:center;color:var(--danger);font-weight:bold;margin-bottom:.4rem">⚠️ Réinitialisation en attente de confirmation</p>
+      <p id="resetValidatorInfo" style="text-align:center;font-size:.80rem;color:#94a3b8;margin-bottom:1.2rem"></p>
+      <p style="text-align:center;color:#ccc;font-size:.9rem;margin-bottom:.6rem">
+        Saisissez le code reçu du premier administrateur :
+      </p>
+      <input id="resetCodeInput" type="text" maxlength="6" placeholder="000000"
+        style="width:100%;text-align:center;font-size:2.4rem;letter-spacing:.5rem;font-family:monospace;
+               background:#0d1117;border:2px solid var(--danger);border-radius:.5rem;color:white;
+               padding:.7rem;margin-bottom:1.4rem;box-sizing:border-box;outline:none"
+        oninput="this.value=this.value.replace(/\D/g,'')"
+        onkeypress="if(event.key==='Enter')validateReset()">
+      <div class="btn-row">
+        <button class="btn btn-ghost" onclick="cancelReset()">Annuler</button>
+        <button class="btn" style="background:var(--danger)" onclick="validateReset()">✅ Valider et Réinitialiser</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ BANDEAU NOTIFICATION RÉINITIALISATION (Admin 2) ══ -->
+<div id="resetNotif" style="display:none;position:fixed;top:0;left:0;right:0;z-index:500;
+     background:linear-gradient(135deg,#7f1d1d,#991b1b);padding:.8rem 1.2rem;
+     align-items:center;gap:1rem;color:white;font-size:.88rem;box-shadow:0 4px 20px rgba(0,0,0,.5)">
+  <span style="font-size:1.3rem">🔐</span>
+  <span id="resetNotifText" style="flex:1;line-height:1.4"></span>
+  <button id="resetNotifValidateBtn" style="background:white;color:#991b1b;border:none;border-radius:.4rem;padding:.4rem 1rem;font-weight:bold;cursor:pointer;white-space:nowrap">
+    Valider →
+  </button>
+  <button onclick="document.getElementById('resetNotif').style.display='none'"
+          style="background:transparent;border:none;color:rgba(255,255,255,.7);font-size:1.3rem;cursor:pointer;line-height:1">✕</button>
+</div>
+
+<div class="notification" id="notification"></div>
+
+<script>
+// ══════════════════════════════════════════════════════════════
+// CONFIG CATEGORIES
+// ══════════════════════════════════════════════════════════════
+const CATS = {
+  prestige: { label:'Prestige', color:'#8B0000', textColor:'#ffd0d0', bg:'#5c0a0a', border:'#8B0000', emoji:'👑', isFauteuil:true },
+  privilege:{ label:'Privilège',color:'#B8860B', textColor:'#ffeaa0', bg:'#4a3800', border:'#B8860B', emoji:'⭐', isFauteuil:true },
+  platine:  { label:'Platine',  color:'#708090', textColor:'#cbd5e0', bg:'#2d3748', border:'#708090', emoji:'🔷', isFauteuil:false },
+  or:       { label:'Or',       color:'#DAA520', textColor:'#fef3c7', bg:'#3d2e00', border:'#DAA520', emoji:'🟡', isFauteuil:false },
+  argent:   { label:'Argent',   color:'#A8A9AD', textColor:'#e2e8f0', bg:'#1e2533', border:'#A8A9AD', emoji:'⚪', isFauteuil:false }
+};
+
+// ══════════════════════════════════════════════════════════════
+// DATA FACTORIES
+// ══════════════════════════════════════════════════════════════
+function defaultConfig() {
+  return {
+    prestige: { count:2,  capacity:1,  price:3000 },
+    privilege:{ count:2,  capacity:1,  price:2000 },
+    platine:  { count:10, capacity:10, price:1500 },
+    or:       { count:20, capacity:10, price:1000 },
+    argent:   { count:30, capacity:8,  price:600  }
+  };
+}
+
+function defaultEvent() {
+  return {
+    associationName: 'PERLES BANGOU',
+    eventDate: '10 Octobre 2026',
+    address: '14 rue de la pointe, 93130 Noisy-Le-Sec'
+  };
+}
+
+function mkTables(cfg) {
+  const t = {};
+  // Groupes de boissons par défaut pour tables de 10
+  const drinkGroups = {
+    'platine': [ // Groupe 1 — Prestige
+      {productId:'champagne',qty:2}, {productId:'vin-rouge',qty:2}, {productId:'cocktail',qty:1}
+    ],
+    'or': [ // Groupe 2 — Confort
+      {productId:'vin-blanc',qty:2}, {productId:'biere',qty:3}, {productId:'jus-orange',qty:1}
+    ],
+    'argent': [ // Groupe 3 — Standard
+      {productId:'vin-rose',qty:2}, {productId:'biere',qty:2}, {productId:'jus-ananas',qty:1}
+    ]
+  };
+  for(const[cat,c] of Object.entries(cfg)) {
+    for(let i=1;i<=c.count;i++) {
+      const defaultName = CATS[cat].isFauteuil ? `${CATS[cat].label.toUpperCase()} ${i}` : `${CATS[cat].label.toUpperCase()} ${i}`;
+      const id = `${cat.toUpperCase()}-${i}`;
+      // Pour fauteuils : capacity individuel. Pour tables : capacity de catégorie. Boissons incluses : vide par défaut, sauf tables de 10.
+      const isFauteuil = CATS[cat].isFauteuil;
+      const includedDrinks = drinkGroups[cat] ? [...drinkGroups[cat]] : [];
+      t[id] = {
+        id, name:defaultName, customName:'', category:cat,
+        price:c.price,
+        capacity: isFauteuil ? c.capacity : c.capacity,  // individuel pour fauteuils
+        guests:[], paid:false, notes:'',
+        includedDrinks  // Boissons comprises dans le prix
+      };
+    }
+  }
+  return t;
+}
+
+function mkProducts() {
+  const p = {};
+  const addB = (id,name,price) => p[id]={id,name,price,stock:0,sold:0,category:'boisson'};
+  const addG = (id,name,price) => p[id]={id,name,price,stock:0,sold:0,category:'grillade'};
+  // Boissons
+  addB('champagne','Champagne',15); addB('vin-rouge','Vin rouge',8); addB('vin-blanc','Vin blanc',8);
+  addB('vin-rose','Vin rosé',8); addB('biere','Bière',5); addB('cocktail','Cocktail maison',10);
+  addB('jus-orange','Jus d\'orange',3); addB('jus-ananas','Jus d\'ananas',3);
+  addB('coca','Coca-Cola',3); addB('eau-plate','Eau plate',2); addB('eau-gazeuse','Eau gazeuse',2);
+  // Grillades
+  addG('brochette-poulet','Brochette de poulet',5); addG('cote-agneau','Côtelette d\'agneau',8);
+  addG('merguez','Merguez (x3)',4); addG('poisson-grille','Poisson braisé',7);
+  addG('thieb','Thiéboudienne',6); addG('alloco','Alloco / Banane plantain',3);
+  addG('poulet-braise','Poulet braisé (demi)',9); addG('saucisse','Saucisse grillée',4);
+  return p;
+}
+
+// ══════════════════════════════════════════════════════════════
+// STATE
+// ══════════════════════════════════════════════════════════════
+let D = { event:defaultEvent(), config:defaultConfig(), tables:{}, products:{}, sales:[], expenses:[] };
+D.tables = mkTables(D.config);
+D.products = mkProducts();
+
+let currentTable = null, currentCat = 'all', currentSearch = '';
+let currentProdTab = 'boisson', currentNameCat = 'all', nameEditId = null;
+
+// ╔══════════════════════════════════════════════════════════════╗
+// ║         CONFIGURATION PAR ASSOCIATION                        ║
+// ║  ➜ Ces 2 zones sont les SEULES à modifier pour déployer      ║
+// ║    l'application pour une nouvelle association.              ║
+// ╚══════════════════════════════════════════════════════════════╝
+
+// ── ZONE 1 : Identifiant unique de l'association ─────────────
+// Utilisé comme clé dans Firebase et comme clé localStorage.
+// Choisir un slug simple, sans espaces ni accents.
+// Exemples : 'perles-bangou', 'amicale-ivoire', 'gala-soleil'
+const ASSOCIATION_KEY = 'perles-bangou';
+
+// ── Super Admin : seul cet email peut modifier les infos d'association ──
+const SUPER_ADMIN_EMAIL = 'fongagilbert@gmail.com';
+let currentRole = null; // null | 'membre' | 'vendeur' | 'comptable' | 'responsable' | 'superadmin'
+const ROLES = {
+  membre:      { label: 'Membre',      emoji: '👤', color: '#a78bfa' },
+  vendeur:     { label: 'Vendeur',     emoji: '🛒', color: '#48bb78' },
+  comptable:   { label: 'Comptable',   emoji: '📒', color: '#63b3ed' },
+  responsable: { label: 'Responsable', emoji: '👔', color: '#ed8936' },
+  superadmin:  { label: 'Super Admin', emoji: '🔑', color: '#d4af37' }
+};
+
+// ── ZONE 2 : Configuration Firebase ──────────────────────────
+// Récupérer ces valeurs dans la console Firebase de votre projet.
+// Un seul projet Firebase peut héberger TOUTES les associations.
+const firebaseConfig = {
+  apiKey:            "AIzaSyD4KIbqoVaoFJ68OQt1PjqDGFoFxIcnl3A",
+  authDomain:        "perles-bangou-gala.firebaseapp.com",
+  databaseURL:       "https://perles-bangou-gala-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId:         "perles-bangou-gala",
+  storageBucket:     "perles-bangou-gala.firebasestorage.app",
+  messagingSenderId: "522792500458",
+  appId:             "1:522792500458:web:122db14b0048004bf92b93"
+};
+// ─────────────────────────────────────────────────────────────
+
+// Chemins Firebase dérivés de ASSOCIATION_KEY (ne pas modifier)
+const FB_DATA_PATH  = 'associations/' + ASSOCIATION_KEY;
+const FB_RESET_PATH = 'resetRequests/' + ASSOCIATION_KEY;
+const FB_ROLES_PATH = 'roles/' + ASSOCIATION_KEY;
+const FB_LOGS_PATH  = 'logs/'  + ASSOCIATION_KEY;
+const LS_KEY        = 'gala_' + ASSOCIATION_KEY;
+// Règles Firebase recommandées :
+// logs/$assocId:  read=admin uniquement, write=auth!=null
+// roles/$assocId: read=auth!=null, write=auth!=null
+
+const FIREBASE_READY = firebaseConfig.apiKey !== "VOTRE_API_KEY";
+let fbApp, fbAuth, fbDb;
+
+if (FIREBASE_READY) {
+  fbApp  = firebase.initializeApp(firebaseConfig);
+  fbAuth = firebase.auth();
+  fbDb   = firebase.database();
+}
+
+// ══════════════════════════════════════════════════════════════
+// PERSISTENCE (localStorage fallback si Firebase non configuré)
+// ══════════════════════════════════════════════════════════════
+// OPTIMISATION : au lieu de réécrire TOUTE la base à chaque clic (ce qui
+// effaçait les saisies faites au même moment sur un autre appareil), on
+// n'envoie que les éléments réellement modifiés (une table, un produit…).
+let _lastSynced = null;               // dernier état connu de la base
+const _clone = o => o === undefined ? null : JSON.parse(JSON.stringify(o));
+const _same  = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+
+function _diffPaths() {
+  const base = _lastSynced || {};
+  const upd = {};
+  // Nœuds simples : comparés en bloc
+  for (const k of ['event', 'config', 'defaultDrinks', 'expenses']) {
+    if (!_same(D[k], base[k])) upd[k] = _clone(D[k]);
+  }
+  // Nœuds par élément : une table / un produit à la fois
+  for (const k of ['tables', 'products']) {
+    const cur = D[k] || {}, old = base[k] || {};
+    for (const id of Object.keys(cur)) if (!_same(cur[id], old[id])) upd[k + '/' + id] = _clone(cur[id]);
+    for (const id of Object.keys(old)) if (!(id in cur)) upd[k + '/' + id] = null;
+  }
+  // 'sales' n'est jamais réécrit ici : chaque vente est ajoutée avec push()
+  return upd;
+}
+
+function save() {
+  try { localStorage.setItem(LS_KEY, JSON.stringify(D)); } catch(e) {}
+  if (FIREBASE_READY && fbAuth.currentUser) {
+    const upd = _diffPaths();
+    if (!Object.keys(upd).length) return;
+    _lastSynced = Object.assign(_clone(_lastSynced || {}), _clone(D), { sales: _lastSynced?.sales });
+    fbDb.ref(FB_DATA_PATH).update(upd).catch(e => {
+      console.error('Firebase save:', e);
+      notify('❌ Enregistrement refusé par le serveur (droits ?)', 'err');
+    });
+  }
+}
+
+function load() {
+  // Chargement local (fallback)
+  const s = localStorage.getItem(LS_KEY) || localStorage.getItem('pbg2026v2') || localStorage.getItem('pbg2026');
+  if (s) {
+    try {
+      const p = JSON.parse(s);
+      applyRemoteData(p);
+    } catch(e) {}
+  }
+}
+
+// ══════════════════════════════════════════════════════════════
+// MIGRATION : Nettoyer les incohérences (invités en excès)
+// ══════════════════════════════════════════════════════════════
+function cleanupExcessGuests() {
+  let corrected = [];
+  for(const t of Object.values(D.tables)) {
+    if(t.guests.length > t.capacity) {
+      corrected.push(`${tblName(t)} : ${t.guests.length}/${t.capacity} invités → limité à ${t.capacity}`);
+      // Garder uniquement les N premiers invités (capacity)
+      t.guests = t.guests.slice(0, t.capacity);
+    }
+  }
+  if(corrected.length > 0) {
+    console.warn('🔧 CORRECTIONS APPLIQUÉES:', corrected);
+    corrected.forEach(msg => logAction('MAINTENANCE', msg, 'edit'));
+    notify('⚠️ Correction appliquée : ' + corrected.length + ' table(s) nettoyée(s)', 'warn');
+    save();
+  }
+}
+
+function applyRemoteData(p) {
+  if (!p) return;
+  if(p.event)    D.event    = {...defaultEvent(), ...p.event};
+  if(p.config)   D.config   = {...defaultConfig(), ...p.config};
+  if(p.tables) {
+    D.tables = {...mkTables(D.config), ...p.tables};
+    // Firebase stocke les tableaux vides comme null — on corrige
+    for(const t of Object.values(D.tables)) {
+      if(!Array.isArray(t.guests)) t.guests = [];
+      if(typeof t.paid !== 'boolean') t.paid = false;
+    }
+    // MIGRATION : Nettoyer les invités en excès (correction du bug d'incohérence)
+    cleanupExcessGuests();
+  }
+  if(p.products) D.products = p.products;
+  else if(p.drinks) {
+    D.products = mkProducts();
+    for(const[k,v] of Object.entries(p.drinks)) D.products[k]={...v,category:'boisson'};
+  }
+  else {
+    // Réinitialiser avec tous les produits par défaut si aucun n'existe en base
+    D.products = mkProducts();
+  }
+  if(p.sales)    D.sales    = Array.isArray(p.sales) ? p.sales : Object.values(p.sales||{});
+  if(p.expenses) D.expenses = Array.isArray(p.expenses) ? p.expenses : Object.values(p.expenses||{});
+}
+
+// ── LOGIN / LOGOUT ──
+function login() {
+  if (!FIREBASE_READY) { notify('⚠️ Firebase non configuré — mode local actif'); hideLogin(); return; }
+  const email = document.getElementById('loginEmail').value.trim();
+  const pass  = document.getElementById('loginPassword').value;
+  const errEl = document.getElementById('loginError');
+  errEl.textContent = 'Connexion en cours…';
+  fbAuth.signInWithEmailAndPassword(email, pass)
+    .then(cred => {
+      errEl.textContent = '';
+      // Vérifier que le rôle correspond au bouton cliqué
+      if (_targetRole && email !== SUPER_ADMIN_EMAIL) {
+        fbDb.ref(FB_ROLES_PATH + '/' + email.replace(/\./g,'_')).once('value', snap => {
+          const assignedRole = snap.val();
+          if (assignedRole !== _targetRole) {
+            fbAuth.signOut();
+            errEl.textContent = '❌ Ce compte n\'est pas enregistré comme ' + (ROLES[_targetRole]?.label || _targetRole) + '.';
+          }
+        });
+      }
+    })
+    .catch(e => {
+      const msgs = {
+        'auth/user-not-found':     'Utilisateur inconnu.',
+        'auth/wrong-password':     'Mot de passe incorrect.',
+        'auth/invalid-credential': 'Email ou mot de passe incorrect.',
+        'auth/invalid-email':      'Adresse e-mail invalide.',
+        'auth/too-many-requests':  'Trop de tentatives. Réessayez plus tard.'
+      };
+      errEl.textContent = msgs[e.code] || 'Erreur de connexion.';
+    });
+}
+
+function logout() {
+  if (FIREBASE_READY) fbAuth.signOut();
+  else hideLogin();
+}
+
+function hideLogin() {
+  document.getElementById('loginScreen').classList.remove('open');
+  document.getElementById('userBar').style.display = 'flex';
+  document.getElementById('userEmail').textContent = 'Mode local';
+}
+
+let _targetRole = null;
+
+function showLogin(role) {
+  _targetRole = role || null;
+  const r = ROLES[role] || null;
+  const badge = document.getElementById('loginRoleBadge');
+  const emoji = document.getElementById('loginRoleEmoji');
+  if (r) {
+    badge.textContent = r.emoji + ' Connexion — ' + r.label;
+    badge.style.color = r.color;
+    badge.style.borderColor = r.color + '55';
+    emoji.textContent = r.emoji;
+  } else {
+    badge.textContent = '🔐 Sélectionnez un rôle';
+    badge.style.color = '#94a3b8';
+    badge.style.borderColor = 'rgba(255,255,255,.1)';
+    emoji.textContent = '💃🕺';
+  }
+  document.getElementById('loginError').textContent = '';
+  document.getElementById('loginScreen').classList.add('open');
+  document.getElementById('userBar').style.display = 'none';
+}
+
+// ══════════════════════════════════════════════════════════════
+// NAVIGATION
+// ══════════════════════════════════════════════════════════════
+const SECS = ['dashboard','config','plan','gestion','produits','statistiques','bilan','journaux'];
+function showSection(id) {
+  // Garde-fou rôle membre : tableau de bord uniquement
+  if (currentRole === 'membre' && id !== 'dashboard') {
+    notify('⚠️ Votre rôle Membre donne accès au tableau de bord uniquement.', 'err');
+    return;
+  }
+  document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(b=>b.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  document.querySelectorAll('.nav-tab[data-section="'+id+'"]').forEach(b=>b.classList.add('active'));
+  render(id);
+}
+function updateNavTabs() {
+  const role = currentRole;
+  // Visibilité des tabs par rôle
+  const tabRoles = {
+    'dashboard':    ['membre','vendeur','comptable','responsable','superadmin'],
+    'config':       ['responsable','superadmin'],
+    'plan':         ['vendeur','comptable','responsable','superadmin'],
+    'gestion':      ['vendeur','comptable','responsable','superadmin'],
+    'produits':     ['vendeur','responsable','superadmin'],
+    'statistiques': ['vendeur','comptable','responsable','superadmin'],
+    'bilan':        ['vendeur','comptable','responsable','superadmin'],
+    'journaux':     ['responsable','superadmin']
+  };
+  document.querySelectorAll('.nav-tab').forEach(btn => {
+    const sec = btn.getAttribute('data-section');
+    const allowed = tabRoles[sec] || [];
+    btn.style.display = (role && allowed.includes(role)) ? 'block' : 'none';
+  });
+}
+
+function render(id) {
+  ({dashboard:renderDashboard,config:renderConfig,plan:renderPlan,
+    gestion:renderGestion,produits:renderProduits,statistiques:renderStats,bilan:renderBilan,
+    journaux:renderJournaux})[id]?.();
+}
+
+// ══════════════════════════════════════════════════════════════
+// HELPERS
+// ══════════════════════════════════════════════════════════════
+const eur = n => new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR',maximumFractionDigits:0}).format(n);
+const pctFill = t => t.capacity<=1?(t.guests.length>0?100:0):Math.min(100,Math.round(t.guests.length/t.capacity*100));
+const tblName = t => t.customName || t.name;
+// Échappe le texte saisi par les utilisateurs avant de l'insérer dans la page
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const tblNameH = t => esc(tblName(t));
+function notify(msg,type='ok') {
+  const el=document.getElementById('notification');
+  el.textContent=msg; el.style.borderColor=type==='ok'?'var(--accent)':'var(--danger)';
+  el.classList.add('show'); setTimeout(()=>el.classList.remove('show'),3000);
+}
+function statusBadge(pct) {
+  if(pct===0) return '<span class="badge" style="background:rgba(148,163,184,.15);color:#94a3b8">Libre</span>';
+  if(pct===100) return '<span class="badge" style="background:rgba(72,187,120,.2);color:#48bb78">Complet</span>';
+  return `<span class="badge" style="background:rgba(237,137,54,.2);color:#ed8936">Partiel ${pct}%</span>`;
+}
+const prodRev = () => Object.values(D.products).reduce((s,p)=>s+p.sold*p.price,0);
+const drinkRev = () => Object.values(D.products).filter(p=>p.category==='boisson').reduce((s,p)=>s+p.sold*p.price,0);
+const grillRev = () => Object.values(D.products).filter(p=>p.category==='grillade').reduce((s,p)=>s+p.sold*p.price,0);
+
+// ══════════════════════════════════════════════════════════════
+// DASHBOARD
+// ══════════════════════════════════════════════════════════════
+function renderDashboard() {
+  const ts=Object.values(D.tables);
+  const cap=ts.reduce((s,t)=>s+t.capacity,0);
+  const gu=ts.reduce((s,t)=>s+t.guests.length,0);
+  const fillP=cap>0?Math.round(gu/cap*100):0;
+  const revExp=ts.reduce((s,t)=>s+t.price,0);
+  const revPaid=ts.filter(t=>t.paid).reduce((s,t)=>s+t.price,0);
+  const paid=ts.filter(t=>t.paid).length;
+  document.getElementById('dashboardStats').innerHTML=`
+    <div class="stat-card"><div class="value">${gu}</div><div class="label">Invités enregistrés</div></div>
+    <div class="stat-card"><div class="value">${fillP}%</div><div class="label">Taux de remplissage</div></div>
+    <div class="stat-card"><div class="value">${eur(revPaid)}</div><div class="label">Recettes encaissées</div></div>
+    <div class="stat-card"><div class="value">${eur(revExp)}</div><div class="label">CA potentiel total</div></div>
+    <div class="stat-card"><div class="value">${paid}/${ts.length}</div><div class="label">Tables réglées</div></div>
+    <div class="stat-card"><div class="value">${eur(prodRev())}</div><div class="label">Recettes produits</div></div>`;
+  let html='';
+  for(const[cat,cfg] of Object.entries(CATS)){
+    const tbs=Object.values(D.tables).filter(t=>t.category===cat);
+    if(!tbs.length) continue;
+    const tcap=tbs.reduce((s,t)=>s+t.capacity,0);
+    const tg=tbs.reduce((s,t)=>s+t.guests.length,0);
+    const p=tcap>0?Math.round(tg/tcap*100):0;
+    html+=`<div style="margin-bottom:.85rem">
+      <div style="display:flex;justify-content:space-between;font-size:.8rem;margin-bottom:.22rem">
+        <span>${cfg.emoji} ${cfg.label} (${tbs.length})</span>
+        <span style="color:${cfg.color}">${tg}/${tcap} (${p}%)</span>
+      </div>
+      <div class="progress-bar"><div class="progress-fill" style="width:${p}%;background:${cfg.color}"></div></div>
+    </div>`;
+  }
+  document.getElementById('quickOccupancy').innerHTML=html;
+}
+
+// ══════════════════════════════════════════════════════════════
+// HEADER
+// ══════════════════════════════════════════════════════════════
+function renderHeader() {
+  const ev = D.event || defaultEvent();
+  document.getElementById('headerName').textContent = '💃🕺 ' + ev.associationName.toUpperCase() + ' 💃🕺';
+  document.getElementById('headerInfo').innerHTML =
+    'Soirée de Gala &bull; ' + ev.eventDate + ' &bull; ' + ev.address;
+  document.title = ev.associationName + ' — Gala ' + ev.eventDate;
+}
+
+// ══════════════════════════════════════════════════════════════
+// CONFIGURATION
+// ══════════════════════════════════════════════════════════════
+function renderConfig() {
+  renderEventForm();
+  renderRolesList();
+  renderDefaultParams();
+  renderDrinksConfig('platine');
+  renderConfigTable();
+  renderNamesTable();
+}
+
+function isSuperAdmin() {
+  if (!FIREBASE_READY || !fbAuth.currentUser) return false;
+  return fbAuth.currentUser.email === SUPER_ADMIN_EMAIL || currentRole === 'superadmin';
+}
+
+function renderEventForm() {
+  const ev = D.event || defaultEvent();
+  document.getElementById('evAssociationName').value = ev.associationName;
+  document.getElementById('evEventDate').value       = ev.eventDate;
+  document.getElementById('evAddress').value         = ev.address;
+
+  const superAdmin = isSuperAdmin();
+
+  // Nom association : super admin uniquement
+  const nameEl = document.getElementById('evAssociationName');
+  nameEl.readOnly      = !superAdmin;
+  nameEl.style.opacity = !superAdmin ? '.45' : '1';
+  nameEl.style.cursor  = !superAdmin ? 'not-allowed' : '';
+
+  // Date et adresse : tous les admins
+  ['evEventDate','evAddress'].forEach(id => {
+    const el = document.getElementById(id);
+    el.readOnly = false;
+    el.style.opacity = '1';
+    el.style.cursor  = '';
+  });
+
+  // Note sous le nom
+  const note = document.getElementById('evReadOnlyNote');
+  if (note) note.style.display = !superAdmin ? '' : 'none';
+}
+
+function saveEventInfo() {
+  if (!canWrite('config')) { notify('🔒 Accès insuffisant', 'err'); return; }
+  if (!D.event) D.event = defaultEvent();
+  // Nom association : super admin uniquement
+  if (isSuperAdmin()) {
+    D.event.associationName = document.getElementById('evAssociationName').value.trim() || D.event.associationName;
+  }
+  // Date et adresse : tous les admins
+  D.event.eventDate = document.getElementById('evEventDate').value.trim() || D.event.eventDate;
+  D.event.address   = document.getElementById('evAddress').value.trim()   || D.event.address;
+  renderHeader();
+  logAction('Configuration', 'Informations événement mises à jour', 'edit');
+  save();
+  notify('✅ Informations de l\'événement mises à jour');
+}
+
+function renderConfigTable() {
+  let rows='', totalCA=0;
+  const catOrder=['prestige','privilege','platine','or','argent'];
+  const tables=Object.values(D.tables).sort((a,b)=>{
+    const catA=catOrder.indexOf(a.category), catB=catOrder.indexOf(b.category);
+    if(catA!==catB) return catA-catB;
+    return (a.customName||a.name).localeCompare(b.customName||b.name);
+  });
+
+  let prevCat='', catCA=0, catCount=0;
+  for(const t of tables){
+    if(t.category!==prevCat){
+      if(prevCat){
+        // Ligne de sous-total pour catégorie précédente
+        const cfg=CATS[prevCat];
+        rows+=`<tr style="background:rgba(212,175,55,.08);border-top:2px solid ${cfg.bg};font-weight:bold">
+          <td style="text-align:left">━ Total ${cfg.label}</td>
+          <td style="color:${cfg.bg};text-align:center">${catCount}</td>
+          <td style="text-align:right">
+            <div class="counter-ctrl">
+              <button onclick="adjustCat('${prevCat}','count',-1)" title="Retirer une table">−</button>
+              <button onclick="adjustCat('${prevCat}','count',1)" title="Ajouter une table">+</button>
+            </div>
+          </td>
+          <td style="color:var(--accent);text-align:right;font-weight:bold">${eur(catCA)}</td>
+        </tr>`;
+        totalCA+=catCA;
+      }
+      prevCat=t.category;
+      catCA=0;
+      catCount=0;
+    }
+    const cfg=CATS[t.category];
+    catCA+=t.price;
+    catCount++;
+    const dispName=t.customName || t.name;
+    rows+=`<tr style="opacity:.95">
+      <td style="color:#FFFFFF;font-weight:bold">${esc(dispName)}</td>
+      <td style="color:#94a3b8;text-align:center">${t.capacity}</td>
+      <td style="text-align:right;color:#d4af37">${eur(t.price)}</td>
+      <td style="text-align:right;font-weight:bold;color:var(--accent)">${eur(t.price)}</td>
+    </tr>`;
+  }
+  if(prevCat){
+    const cfg=CATS[prevCat];
+    rows+=`<tr style="background:rgba(212,175,55,.08);border-top:2px solid ${cfg.bg};font-weight:bold">
+      <td style="text-align:left">━ Total ${cfg.label}</td>
+      <td style="color:${cfg.bg};text-align:center">${catCount}</td>
+      <td style="text-align:right">
+        <div class="counter-ctrl">
+          <button onclick="adjustCat('${prevCat}','count',-1)" title="Retirer une table">−</button>
+          <button onclick="adjustCat('${prevCat}','count',1)" title="Ajouter une table">+</button>
+        </div>
+      </td>
+      <td style="color:var(--accent);text-align:right;font-weight:bold">${eur(catCA)}</td>
+    </tr>`;
+    totalCA+=catCA;
+  }
+  rows+=`<tr style="background:rgba(212,175,55,.12);border-top:3px solid #d4af37;font-weight:bold;font-size:1.05rem">
+    <td colspan="2" style="text-align:right;padding-right:1rem">🏆 TOTAL GÉNÉRAL</td>
+    <td style="text-align:center">${tables.length} items</td>
+    <td style="color:#d4af37;text-align:right">${eur(totalCA)}</td>
+  </tr>`;
+
+  document.getElementById('configTableBody').innerHTML=rows;
+}
+
+function renderDefaultParams() {
+  let html = '';
+  for(const[cat, cfg] of Object.entries(CATS)) {
+    const c = D.config[cat];
+    html += `<tr style="background:rgba(212,175,55,.04);border-bottom:1px solid rgba(212,175,55,.15)">
+      <td style="padding:.5rem;color:${cfg.bg};font-weight:700">${cfg.emoji} ${cfg.label}</td>
+      <td style="padding:.5rem;text-align:center">
+        <input type="number" value="${c.capacity}" min="1" max="${cfg.isFauteuil?12:50}" step="1"
+          style="width:60px;padding:.3rem;background:rgba(255,255,255,.06);border:1px solid rgba(212,175,55,.3);border-radius:4px;color:#d4af37;text-align:center;font-size:.85rem"
+          onchange="updateCatField('${cat}','capacity',this.value)">
+      </td>
+      <td style="padding:.5rem;text-align:center">
+        <input type="number" value="${c.price}" min="0" step="50"
+          style="width:80px;padding:.3rem;background:rgba(255,255,255,.06);border:1px solid rgba(212,175,55,.3);border-radius:4px;color:#d4af37;text-align:center;font-size:.85rem"
+          onchange="updateCatField('${cat}','price',this.value)">
+        <span style="color:#d4af37;font-size:.75rem">€</span>
+      </td>
+      <td style="padding:.5rem;text-align:center">
+        <div class="counter-ctrl">
+          <button onclick="adjustCat('${cat}','count',-1)" title="Retirer une table">−</button>
+          <span style="min-width:20px;text-align:center">${c.count}</span>
+          <button onclick="adjustCat('${cat}','count',1)" title="Ajouter une table">+</button>
+        </div>
+      </td>
+    </tr>`;
+  }
+  document.getElementById('defaultParamsBody').innerHTML = html;
+}
+
+let currentDrinksCat = 'platine';
+function renderDrinksConfig(cat = 'platine') {
+  currentDrinksCat = cat;
+  const cfg = CATS[cat];
+  const drinkGroups = {
+    'platine': [{productId:'champagne',qty:2}, {productId:'vin-rouge',qty:2}, {productId:'cocktail',qty:1}],
+    'or': [{productId:'vin-blanc',qty:2}, {productId:'biere',qty:3}, {productId:'jus-orange',qty:1}],
+    'argent': [{productId:'vin-rose',qty:2}, {productId:'biere',qty:2}, {productId:'jus-ananas',qty:1}]
+  };
+  const defaults = D.defaultDrinks || drinkGroups;
+  const catDrinks = defaults[cat] || drinkGroups[cat] || [];
+
+  if(!D.defaultDrinks) D.defaultDrinks = drinkGroups;
+
+  let html = `<div style="margin-bottom:1rem">
+    <h4 style="color:${cfg.bg};margin-bottom:.5rem;color:#FFFFFF">${cfg.emoji} ${cfg.label} — 3 Groupes de Boissons</h4>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1rem">`;
+
+  const allDrinks = Object.values(D.products).filter(p=>p.category==='boisson');
+  const drinkOptions = allDrinks.map(d => `<option value="${d.id}">${esc(d.name)}</option>`).join('');
+
+  // Groupes 1, 2, 3
+  for(let g = 0; g < 3; g++) {
+    html += `<div style="background:rgba(72,187,120,.15);border:1px solid rgba(72,187,120,.4);border-radius:8px;padding:1rem">
+      <label style="font-size:.9rem;color:#FFFFFF;font-weight:700;display:block;margin-bottom:.8rem">🍷 Groupe ${g+1}</label>`;
+
+    // 3 positions de boissons par groupe
+    for(let pos = 0; pos < 3; pos++) {
+      const itemIdx = g * 3 + pos;
+      const currentDrink = catDrinks[itemIdx] || {productId:'', qty:1};
+      const currentProduct = allDrinks.find(d => d.id === currentDrink.productId);
+      const drinkName = currentProduct?.name || 'Choisir une boisson';
+
+      html += `<div style="display:flex;gap:.4rem;align-items:center;margin-bottom:.6rem">
+        <select onchange="updateDrinkDefault('${cat}',${g},${pos},this.value,document.getElementById('qty_${g}_${pos}').value)"
+          style="flex:1;padding:.35rem;background:rgba(255,255,255,.08);border:1px solid rgba(72,187,120,.4);border-radius:4px;color:#FFFFFF;font-size:.8rem">
+          <option value="">-- Sélectionner --</option>
+          ${allDrinks.map(d => `<option value="${d.id}" ${currentDrink.productId === d.id ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}
+        </select>
+        <input type="number" id="qty_${g}_${pos}" value="${currentDrink.qty}" min="0" max="5" step="1"
+          style="width:50px;padding:.35rem;background:rgba(255,255,255,.08);border:1px solid rgba(72,187,120,.4);border-radius:4px;color:#FFFFFF;text-align:center;font-size:.85rem;font-weight:600"
+          onchange="updateDrinkDefault('${cat}',${g},${pos},'${currentDrink.productId}',this.value)">
+        <span style="font-size:.75rem;color:#FFFFFF;min-width:20px">×</span>
+      </div>`;
+    }
+
+    html += `</div>`;
+  }
+
+  html += `</div></div>`;
+  document.getElementById('drinksConfigContainer').innerHTML = html;
+}
+
+function filterDrinksCat(cat, btn) {
+  document.querySelectorAll('.sub-tab').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderDrinksConfig(cat);
+}
+
+function updateDrinkDefault(cat, groupIdx, itemIdx, productId, qty) {
+  if (!canWrite('config')) { notify('🔒 Accès insuffisant', 'err'); return; }
+  if(!D.defaultDrinks) {
+    D.defaultDrinks = {
+      'platine': [{productId:'champagne',qty:2}, {productId:'vin-rouge',qty:2}, {productId:'cocktail',qty:1}],
+      'or': [{productId:'vin-blanc',qty:2}, {productId:'biere',qty:3}, {productId:'jus-orange',qty:1}],
+      'argent': [{productId:'vin-rose',qty:2}, {productId:'biere',qty:2}, {productId:'jus-ananas',qty:1}]
+    };
+  }
+
+  // Initialiser le tableau si besoin
+  if(!Array.isArray(D.defaultDrinks[cat])) D.defaultDrinks[cat] = [];
+
+  const itemIndex = groupIdx * 3 + itemIdx;
+  const qtyVal = parseInt(qty) || 0;
+
+  // Ajouter ou mettre à jour
+  if(productId) {
+    D.defaultDrinks[cat][itemIndex] = {productId, qty: qtyVal};
+  } else {
+    // Si productId vide, supprimer cet élément
+    D.defaultDrinks[cat].splice(itemIndex, 1);
+  }
+
+  save();
+  logAction('Configuration', `Boissons par défaut ${CATS[cat].label} modifiées`, 'edit');
+  notify('✅ Boissons par défaut mises à jour');
+  renderDrinksConfig(cat);
+}
+
+function adjustCat(cat, field, delta) {
+  if (!canWrite('config')) { notify('🔒 Accès insuffisant', 'err'); return; }
+  const c = D.config[cat];
+  const newVal = c[field] + delta;
+  if(newVal < 0) return;
+  if(delta > 0) {
+    // Add a new table
+    c[field] = newVal;
+    const i = newVal;
+    const id = `${cat.toUpperCase()}-${i}`;
+    if(!D.tables[id]) {
+      const defaultName = `${CATS[cat].label.toUpperCase()} ${i}`;
+      D.tables[id] = { id, name:defaultName, customName:'', category:cat, price:c.price, capacity:c.capacity, guests:[], paid:false, notes:'' };
+    }
+    logAction('Configuration', 'Table ajoutée : '+id, 'add');
+    notify(`✅ ${CATS[cat].label} ${i} ajouté`);
+  } else {
+    // Remove last table if empty
+    const i = c[field];
+    const id = `${cat.toUpperCase()}-${i}`;
+    const tbl = D.tables[id];
+    const guests = Array.isArray(tbl?.guests) ? tbl.guests : [];
+    if(tbl && (guests.length > 0 || tbl.paid)) {
+      notify(`⚠️ Impossible : ${tblName(tbl)} contient des données`, 'err');
+      return;
+    }
+    if(i <= 0) return;
+    delete D.tables[id];
+    c[field] = newVal;
+    logAction('Configuration', 'Table retirée : '+id, 'remove');
+    notify(`🗑️ ${CATS[cat].label} ${i} retiré`);
+  }
+  save(); renderConfig();
+  // Refresh other sections if open
+}
+
+function updateCatField(cat, field, value) {
+  if (!canWrite('config')) { notify('🔒 Accès insuffisant', 'err'); renderDefaultParams(); return; }
+  const v = parseFloat(value) || 0;
+  D.config[cat][field] = v;
+  // Pour les fauteuils : le prix est individuel → ne pas écraser les prix existants
+  // Pour la capacité et les autres champs : appliquer à toutes les tables de la catégorie
+  if(!(CATS[cat].isFauteuil && field === 'price')) {
+    Object.values(D.tables).filter(t=>t.category===cat).forEach(t=>{ t[field] = v; });
+  } else {
+    notify(`💡 ${CATS[cat].label} : prix par défaut pour les nouveaux fauteuils. Modifiez chaque fauteuil individuellement via le plan de salle.`);
+  }
+  save(); renderConfigTable();
+  if(!(CATS[cat].isFauteuil && field === 'price'))
+    notify(`✅ ${CATS[cat].label} mis à jour`);
+}
+
+// ── Prix individuel fauteuil ──
+function updateTablePrice(id, value) {
+  if (!canWrite('config')) { notify('🔒 Accès insuffisant', 'err'); return; }
+  const t = D.tables[id];
+  if(!t) return;
+  const newPrice = parseFloat(value) || 0;
+  const oldPrice = t.price;
+  t.price = newPrice;
+  logAction('Configuration', `Tarif ${tblName(t)} : ${eur(oldPrice)} → ${eur(newPrice)}`, 'edit', newPrice);
+  save();
+  notify(`✅ ${tblName(t)} : tarif mis à jour → ${eur(newPrice)}`);
+}
+
+// ── Custom Names Table ──
+let nameCatFilter = 'all';
+function filterConfigNames(cat, btn) {
+  nameCatFilter = cat;
+  document.querySelectorAll('#config .sub-tab').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  renderNamesTable();
+}
+
+function renderNamesTable() {
+  let ts = Object.values(D.tables);
+  if(nameCatFilter !== 'all') ts = ts.filter(t=>t.category===nameCatFilter);
+  document.getElementById('namesTableBody').innerHTML = ts.map(t=>{
+    const cfg=CATS[t.category];
+    const displayName = t.customName || `<span style="color:#64748b;font-style:italic">${t.name}</span>`;
+    return `<tr>
+      <td style="color:#64748b;font-size:.75rem">${t.id}</td>
+      <td><span class="badge" style="background:${cfg.bg};color:${cfg.textColor};border:1px solid ${cfg.border}">${cfg.emoji} ${cfg.label}</span></td>
+      <td>
+        <div style="display:flex;align-items:center;gap:.5rem;cursor:pointer" onclick="openNameModal('${t.id}')">
+          <span style="color:${t.customName?'var(--accent)':'#64748b'};${t.customName?'font-weight:600':''}">${esc(t.customName || t.name)}</span>
+          <span style="font-size:.65rem;color:#94a3b8;background:rgba(255,255,255,.06);padding:.1rem .4rem;border-radius:10px">✏️ modifier</span>
+          ${t.customName?`<button onclick="event.stopPropagation();clearCustomName('${t.id}')" style="background:none;border:none;color:#64748b;cursor:pointer;font-size:.75rem" title="Effacer le nom personnalisé">✕</button>`:''}
+        </div>
+      </td>
+      <td>
+        ${cfg.isFauteuil
+          ? `<div style="display:flex;align-items:center;gap:.3rem">
+               <input type="number" value="${t.price}" min="0" step="50"
+                 style="width:85px;background:rgba(255,255,255,.05);border:1px solid rgba(212,175,55,.35);border-radius:5px;padding:.25rem .4rem;color:var(--accent);font-size:.82rem;font-weight:700;text-align:right"
+                 onchange="updateTablePrice('${t.id}',this.value)"
+                 title="Tarif individuel de ce fauteuil">
+               <span style="font-size:.75rem;color:#94a3b8">€</span>
+             </div>`
+          : `<span style="color:var(--accent)">${eur(t.price)}</span>`}
+      </td>
+      <td style="color:#94a3b8">${t.capacity===1?'1 place':t.capacity+' places'}</td>
+    </tr>`;
+  }).join('');
+}
+
+function openNameModal(id) {
+  if (!canWrite('gestion')) { notify('🔒 Accès insuffisant pour renommer'); return; }
+  nameEditId = id;
+  const t = D.tables[id];
+  document.getElementById('nameModalDefault').textContent = `Nom par défaut : ${t.name}`;
+  document.getElementById('nameModalInput').value = t.customName || '';
+  document.getElementById('nameModal').classList.add('open');
+  setTimeout(()=>document.getElementById('nameModalInput').focus(),100);
+}
+function closeNameModal() { document.getElementById('nameModal').classList.remove('open'); nameEditId=null; }
+function saveCustomName() {
+  if(!nameEditId) return;
+  D.tables[nameEditId].customName = document.getElementById('nameModalInput').value.trim();
+  save(); closeNameModal(); renderNamesTable();
+  notify(`✅ Nom mis à jour`);
+}
+function clearCustomName(id) {
+  if (!canWrite('gestion')) { notify('🔒 Accès insuffisant', 'err'); return; }
+  D.tables[id].customName = '';
+  save(); renderNamesTable();
+}
+document.getElementById('nameModal').addEventListener('click',e=>{if(e.target.id==='nameModal')closeNameModal();});
+document.getElementById('nameModalInput').addEventListener('keypress',e=>{if(e.key==='Enter')saveCustomName();});
+
+// ══════════════════════════════════════════════════════════════
+// PLAN DE SALLE
+// ══════════════════════════════════════════════════════════════
+
+// Dessine un fauteuil SVG vue de dessus avec points de places
+function chairSVG(color, guestCount, capacity, paid) {
+  // Calcul disposition des points de places
+  const maxPerRow = capacity <= 3 ? capacity : capacity <= 6 ? 3 : 4;
+  const rows = Math.ceil(capacity / maxPerRow);
+  const dotR = capacity <= 4 ? 7 : capacity <= 8 ? 5.5 : 4.5;
+  const gapX = dotR * 2.6;
+  const gapY = dotR * 2.5;
+  const totalW = (Math.min(capacity, maxPerRow) - 1) * gapX;
+  const startX = 50 - totalW / 2;
+  const startY = 60 - (rows - 1) * gapY / 2;
+
+  const dots = Array.from({length: capacity}, (_, i) => {
+    const col = i % maxPerRow;
+    const row = Math.floor(i / maxPerRow);
+    const cx = startX + col * gapX;
+    const cy = startY + row * gapY;
+    const occupied = i < guestCount;
+    return `<circle cx="${cx}" cy="${cy}" r="${dotR}"
+      fill="${occupied ? 'rgba(255,255,255,.92)' : 'rgba(255,255,255,.13)'}"
+      stroke="${occupied ? 'rgba(255,255,255,.5)' : 'rgba(255,255,255,.25)'}"
+      stroke-width="1.2"/>
+      ${occupied ? `<circle cx="${cx}" cy="${cy - dotR*.28}" r="${dotR*.32}" fill="rgba(0,0,0,.35)"/>` : ''}`;
+  }).join('');
+
+  // Couleur du dossier : plus vif si payé
+  const dossierOpacity = paid ? '1' : '0.92';
+  const seatOpacity = paid ? '0.85' : '0.68';
+  const paidBadge = paid ? `<text x="50" y="104" text-anchor="middle" font-size="10" fill="rgba(72,187,120,.95)" font-family="sans-serif" font-weight="bold">✅ Réglé</text>` : '';
+
+  return `<svg viewBox="0 0 100 112" xmlns="http://www.w3.org/2000/svg">
+    <!-- Dossier (haut) -->
+    <rect x="10" y="3" width="80" height="20" rx="6" fill="${color}" opacity="${dossierOpacity}"/>
+    <!-- Liseré dossier -->
+    <rect x="14" y="6" width="72" height="3" rx="1.5" fill="rgba(255,255,255,.25)"/>
+    <!-- Accoudoir gauche -->
+    <rect x="3" y="22" width="15" height="70" rx="5" fill="${color}"/>
+    <!-- Accoudoir droit -->
+    <rect x="82" y="22" width="15" height="70" rx="5" fill="${color}"/>
+    <!-- Siège principal -->
+    <rect x="18" y="22" width="64" height="70" rx="5" fill="${color}" opacity="${seatOpacity}"/>
+    <!-- Texture coussin -->
+    <rect x="22" y="26" width="56" height="58" rx="4" fill="rgba(255,255,255,.05)"/>
+    <!-- Petits pieds -->
+    <rect x="21" y="89" width="9" height="10" rx="2" fill="${color}" opacity=".5"/>
+    <rect x="70" y="89" width="9" height="10" rx="2" fill="${color}" opacity=".5"/>
+    <!-- Points de places -->
+    ${dots}
+    ${paidBadge}
+  </svg>`;
+}
+
+function renderPlan() {
+  let html='';
+  for(const[cat,cfg] of Object.entries(CATS)){
+    const tbs=Object.values(D.tables).filter(t=>t.category===cat);
+    if(!tbs.length) continue;
+    const nbPlaces = tbs.reduce((s,t)=>s+t.capacity,0);
+    html+=`<div class="category-section">
+      <div class="category-label">${cfg.emoji} ${cfg.label.toUpperCase()} — ${eur(D.config[cat].price)} par ${cfg.isFauteuil?'fauteuil':'table'} — ${tbs.length} ${cfg.isFauteuil?'fauteuil(s)':'table(s)'} · ${nbPlaces} place(s)</div>
+      <div class="tables-row">`;
+    for(const t of tbs){
+      const p=pctFill(t);
+      const displayN=tblName(t);
+      if(cfg.isFauteuil){
+        // ── Rendu fauteuil SVG ──
+        html+=`<div class="fauteuil-cell"
+                 style="border-color:${cfg.border}${t.paid?';opacity:.7':''}"
+                 onclick="openModal('${t.id}')"
+                 ondblclick="event.stopPropagation();openNameModal('${t.id}')"
+                 title="Clic : gérer invités | Double-clic : renommer">
+          <span class="rename-hint">✏️</span>
+          <div class="chair-svg-wrap">${chairSVG(cfg.color, t.guests.length, t.capacity, t.paid)}</div>
+          <div class="cell-name" style="color:${cfg.textColor}">${esc(displayN)}</div>
+          <div style="font-size:.72rem;font-weight:700;color:var(--accent);margin:.05rem 0">${eur(t.price)}</div>
+          <div class="cell-sub" style="color:${cfg.textColor}">${t.guests.length}/${t.capacity} place${t.capacity>1?'s':''} ${t.paid?'✅':''}</div>
+        </div>`;
+      } else {
+        // ── Rendu table standard ──
+        const bg=p===100?cfg.color:cfg.bg;
+        html+=`<div class="table-cell" style="background:${bg};border-color:${cfg.border};color:${cfg.textColor};opacity:${p===100?.65:1}"
+                 onclick="openModal('${t.id}')"
+                 ondblclick="event.stopPropagation();openNameModal('${t.id}')"
+                 title="Clic : gérer les invités | Double-clic : renommer">
+          <span class="rename-hint">✏️</span>
+          <div class="cell-name">${esc(displayN)}</div>
+          <div class="cell-sub">${t.guests.length}/${t.capacity} ${t.paid?'✅':''}</div>
+          <div class="fill-bar"><div class="fill-bar-inner" style="width:${p}%;background:${p===100?'rgba(255,255,255,.7)':'rgba(255,255,255,.4)'}"></div></div>
+          ${!t.customName?'<div style="font-size:.55rem;opacity:.4;margin-top:.1rem">✏️ double-clic</div>':''}
+        </div>`;
+      }
+    }
+    html+='</div></div>';
+  }
+  document.getElementById('salleplan').innerHTML=html;
+}
+
+// ══════════════════════════════════════════════════════════════
+// GESTION
+// ══════════════════════════════════════════════════════════════
+function renderGestion() { renderTablesBody(); }
+function togglePaid(id) {
+  if (!canWrite('gestion')) { notify('🔒 Accès insuffisant pour modifier le paiement'); return; }
+  const t = D.tables[id];
+  t.paid = !t.paid;
+  logAction('Gestion tables', 'Paiement basculé : '+tblName(t), 'edit', t.price);
+  save();
+  renderTablesBody();
+  notify(t.paid ? `✅ ${tblName(t)} marquée réglée` : `⏳ ${tblName(t)} marquée en attente`);
+}
+function filterTables(v){ currentSearch=v.toLowerCase(); renderTablesBody(); }
+function filterCat(cat,btn){
+  currentCat=cat;
+  document.querySelectorAll('#gestion .sub-tab').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  renderTablesBody();
+}
+function renderTablesBody(){
+  let ts=Object.values(D.tables);
+  if(currentCat!=='all'&&currentCat!=='unpaid') ts=ts.filter(t=>t.category===currentCat);
+  if(currentCat==='unpaid') ts=ts.filter(t=>!t.paid);
+  if(currentSearch) ts=ts.filter(t=>tblName(t).toLowerCase().includes(currentSearch)||t.guests.some(g=>g.toLowerCase().includes(currentSearch)));
+  const body=document.getElementById('tablesBody');
+  if(!ts.length){body.innerHTML='<tr><td colspan="7" style="text-align:center;color:#94a3b8;padding:1.4rem">Aucune table trouvée</td></tr>';return;}
+  body.innerHTML=ts.map(t=>{
+    const cfg=CATS[t.category]; const p=pctFill(t);
+    return `<tr>
+      <td><strong style="color:${cfg.color}">${tblNameH(t)}</strong>${t.customName?`<div style="font-size:.65rem;color:#64748b">${esc(t.name)}</div>`:''}</td>
+      <td><span class="badge" style="background:${cfg.bg};color:${cfg.textColor};border:1px solid ${cfg.border}">${cfg.emoji} ${cfg.label}</span></td>
+      <td>${eur(t.price)}</td>
+      <td>${t.guests.length}/${t.capacity}</td>
+      <td>
+        <div style="display:flex;align-items:center;gap:.38rem">
+          <div class="progress-bar" style="flex:1;min-width:48px"><div class="progress-fill" style="width:${p}%;background:${p===100?'var(--success)':cfg.color}"></div></div>
+          ${statusBadge(p)}
+        </div>
+      </td>
+      <td>
+        <button onclick="togglePaid('${t.id}')" title="Cliquer pour changer le statut" style="background:${t.paid?'rgba(72,187,120,.2)':'rgba(252,129,129,.1)'};color:${t.paid?'#48bb78':'#fc8181'};border:1px solid ${t.paid?'rgba(72,187,120,.4)':'rgba(252,129,129,.3)'};border-radius:20px;padding:.2rem .55rem;font-size:.7rem;font-weight:600;cursor:pointer;transition:all .2s">
+          ${t.paid?'✅ Réglé':'⏳ Attente — cliquer'}
+        </button>
+      </td>
+      <td><button class="btn btn-primary btn-sm" onclick="openModal('${t.id}')">👥 Invités</button></td>
+    </tr>`;
+  }).join('');
+}
+
+// ══════════════════════════════════════════════════════════════
+// MODAL TABLE
+// ══════════════════════════════════════════════════════════════
+function openModal(id){
+  if (!canWrite('gestion')) { notify('🔒 Accès insuffisant pour modifier les tables'); return; }
+  currentTable=id; const t=D.tables[id]; const cfg=CATS[t.category];
+  document.getElementById('modalTitle').textContent=`${cfg.emoji} ${tblName(t)}`;
+  document.getElementById('modalCustomName').value=t.customName||'';
+  document.getElementById('modalCustomName').placeholder=`Nom par défaut : ${t.name}`;
+  document.getElementById('modalInfo').innerHTML=`<span style="color:var(--accent);font-weight:700">${eur(t.price)}</span><span>${cfg.label}</span><span>${t.capacity===1?'1 place':t.capacity+' places'}</span>`;
+
+  // Prix individuel : VISIBLE POUR TOUS (fauteuils ET tables de 10)
+  const priceWrap = document.getElementById('modalPriceWrap');
+  const priceLabel = document.getElementById('modalPriceLabel');
+  priceWrap.style.display = 'block';
+  priceLabel.textContent = cfg.isFauteuil ? 'Tarif de ce fauteuil :' : 'Tarif de cette table :';
+  document.getElementById('modalPrice').value = t.price;
+
+  // Capacité individuelle : VISIBLE POUR TOUS (fauteuils ET tables de 10)
+  const capacityWrap = document.getElementById('modalCapacityWrap');
+  const capacityLabel = document.getElementById('modalCapacityLabel');
+  capacityWrap.style.display = 'block';
+  capacityLabel.textContent = cfg.isFauteuil ? 'Places assises :' : 'Nombre de places :';
+  document.getElementById('modalCapacity').value = t.capacity;
+  document.getElementById('modalCapacity').max = cfg.isFauteuil ? '12' : '50';
+
+  // Numérotation flexible des places : visible uniquement pour tables de 10
+  const seatWrap = document.getElementById('modalSeatNumberingWrap');
+  if(!cfg.isFauteuil) {
+    seatWrap.style.display = 'block';
+    if(!t.seatStart) {
+      // Calculer le numéro de départ par défaut (basé sur la position dans la catégorie)
+      const tableIndex = Object.values(D.tables).filter(x=>x.category===t.category).indexOf(t);
+      t.seatStart = (tableIndex * 10) + 1;
+    }
+    document.getElementById('modalSeatStart').value = t.seatStart;
+    updateSeatNumberingPreview();
+  } else {
+    seatWrap.style.display = 'none';
+  }
+
+  // Boissons incluses : initialiser si n'existe pas
+  if(!t.includedDrinks) {
+    // Groupes par défaut
+    const drinkGroups = {
+      'platine': [{productId:'champagne',qty:2}, {productId:'vin-rouge',qty:2}, {productId:'cocktail',qty:1}],
+      'or': [{productId:'vin-blanc',qty:2}, {productId:'biere',qty:3}, {productId:'jus-orange',qty:1}],
+      'argent': [{productId:'vin-rose',qty:2}, {productId:'biere',qty:2}, {productId:'jus-ananas',qty:1}]
+    };
+    t.includedDrinks = drinkGroups[t.category] ? [...drinkGroups[t.category]] : [];
+  }
+  renderIncludedDrinks(t);
+
+  document.getElementById('tablePaid').checked=t.paid;
+  updatePaidLabel();
+  renderGuests(t);
+  document.getElementById('tableModal').classList.add('open');
+  setTimeout(()=>document.getElementById('newGuestName').focus(),100);
+}
+function renderGuests(t){
+  const c=document.getElementById('guestList');
+  if(!t.guests.length){c.innerHTML='<p style="color:#94a3b8;font-size:.76rem;text-align:center;padding:.45rem">Aucun invité enregistré</p>';return;}
+  c.innerHTML=t.guests.map((g,i)=>`
+    <div class="guest-item">
+      <span class="guest-name">👤 ${esc(g)}</span>
+      <button class="btn-remove" onclick="rmGuest(${i})">✕</button>
+    </div>`).join('');
+}
+function updateTableDrink(productId){
+  if(!currentTable) return;
+  const t=D.tables[currentTable];
+  const qty = parseInt(document.getElementById(`drinkInput-${productId}`).value) || 0;
+  if(qty > 0){
+    const existing = t.includedDrinks.find(d=>d.productId===productId);
+    if(existing) existing.qty = qty;
+    else t.includedDrinks.push({productId, qty});
+  } else {
+    t.includedDrinks = t.includedDrinks.filter(d=>d.productId!==productId);
+  }
+}
+function renderIncludedDrinks(t){
+  const div=document.getElementById('modalDrinksList');
+  const allDrinks = Object.values(D.products).filter(p=>p.category==='boisson');
+  const html = allDrinks.map(p=>{
+    const qty = t.includedDrinks?.find(d=>d.productId===p.id)?.qty || 0;
+    return `<div style="display:flex;align-items:center;gap:.4rem;padding:.35rem;border-bottom:1px solid rgba(72,187,120,.15)">
+      <label style="flex:1;font-size:.8rem;color:#e2e8f0">${esc(p.name)}</label>
+      <div style="display:flex;align-items:center;gap:.25rem">
+        <input type="number" id="drinkInput-${p.id}" value="${qty}" min="0" max="20"
+          style="width:45px;padding:.2rem;background:rgba(255,255,255,.06);border:1px solid rgba(72,187,120,.4);border-radius:4px;color:#48bb78;font-size:.8rem;text-align:center;font-weight:600"
+          onchange="updateTableDrink('${p.id}')">
+        <span style="font-size:.75rem;color:#94a3b8">×</span>
+      </div>
+    </div>`;
+  }).join('');
+  div.innerHTML = html || '<p style="color:#94a3b8;padding:.3rem">Aucune boisson disponible</p>';
+}
+function updatePaidLabel(){
+  document.getElementById('paidLabel').textContent=document.getElementById('tablePaid').checked?'✅ Table réglée':'⏳ Table non réglée';
+}
+function updateSeatNumberingPreview(){
+  const start = parseInt(document.getElementById('modalSeatStart').value) || 1;
+  const capacity = parseInt(document.getElementById('modalCapacity').value) || 10;
+  const end = start + capacity - 1;
+  const startStr = String(start).padStart(2, '0');
+  const endStr = String(end).padStart(2, '0');
+  document.getElementById('seatNumberingPreview').textContent = `Places : ${startStr} à ${endStr} (${capacity} places)`;
+}
+function addGuest(){
+  if(!currentTable) return;
+  const inp=document.getElementById('newGuestName'); const name=inp.value.trim();
+  if(!name) return;
+  const t=D.tables[currentTable];
+  if(t.guests.length>=t.capacity){notify(`❌ Table complète (${t.capacity} places max) !`,'err');return;}
+  t.guests.push(name); inp.value=''; renderGuests(t); inp.focus();
+  logAction('Gestion tables', 'Invité ajouté : '+name, 'add');
+  save();
+}
+function rmGuest(i){ logAction('Gestion tables','Invité retiré','remove'); D.tables[currentTable].guests.splice(i,1); renderGuests(D.tables[currentTable]); save(); renderDashboard(); }
+function saveModal(){
+  if(!currentTable) return;
+  const t=D.tables[currentTable];
+  const cfg=CATS[t.category];
+  t.paid=document.getElementById('tablePaid').checked;
+  t.customName=document.getElementById('modalCustomName').value.trim();
+
+  // Sauvegarder prix individuel (pour TOUS : fauteuils ET tables de 10)
+  const newPrice = parseFloat(document.getElementById('modalPrice').value) || 0;
+  if(newPrice !== t.price){
+    logAction('Configuration', `Tarif ${tblName(t)} : ${eur(t.price)} → ${eur(newPrice)}`, 'edit', newPrice);
+    t.price = newPrice;
+  }
+
+  // Sauvegarder capacity individuelle (pour TOUS : fauteuils ET tables de 10)
+  const newCapacity = parseInt(document.getElementById('modalCapacity').value) || t.capacity;
+  if(newCapacity !== t.capacity){
+    logAction('Configuration', `Places ${tblName(t)} : ${t.capacity} → ${newCapacity}`, 'edit');
+    t.capacity = newCapacity;
+  }
+
+  // Sauvegarder numéro de départ pour les tables de 10
+  if(!cfg.isFauteuil){
+    const newSeatStart = parseInt(document.getElementById('modalSeatStart').value) || 1;
+    if(newSeatStart !== t.seatStart){
+      const oldEnd = t.seatStart + t.capacity - 1;
+      const newEnd = newSeatStart + newCapacity - 1;
+      logAction('Configuration', `Places ${tblName(t)} : ${String(t.seatStart).padStart(2,'0')}-${String(oldEnd).padStart(2,'0')} → ${String(newSeatStart).padStart(2,'0')}-${String(newEnd).padStart(2,'0')}`, 'edit');
+      t.seatStart = newSeatStart;
+    }
+  }
+
+  logAction('Gestion tables', 'Table sauvegardée : '+tblName(t), 'edit');
+  save(); closeModal(); notify(`✅ ${tblName(t)} sauvegardée`);
+  const active=document.querySelector('.section.active')?.id;
+  if(active) render(active);
+  // Recalculer le dashboard car les tarifs individuels peuvent avoir changé
+  renderDashboard();
+}
+function closeModal(){ document.getElementById('tableModal').classList.remove('open'); currentTable=null; }
+document.getElementById('tableModal').addEventListener('click',e=>{if(e.target.id==='tableModal')closeModal();});
+
+function openDrinksEditor(){
+  if(!currentTable) return;
+  const t=D.tables[currentTable];
+  const drinksHtml = Object.values(D.products).filter(p=>p.category==='boisson').map(p=>{
+    const qty = t.includedDrinks.find(d=>d.productId===p.id)?.qty || 0;
+    return `<div style="display:flex;align-items:center;gap:.5rem;padding:.4rem;border-bottom:1px solid rgba(255,255,255,.1)">
+      <label style="flex:1;font-size:.85rem">${esc(p.name)}</label>
+      <input type="number" id="drinkQty-${p.id}" value="${qty}" min="0" max="20" style="width:50px;padding:.25rem;background:rgba(255,255,255,.05);border:1px solid rgba(212,175,55,.3);border-radius:3px;color:var(--accent);text-align:center">
+    </div>`;
+  }).join('');
+
+  const modal=document.createElement('div');
+  modal.innerHTML=`<div class="modal-overlay" style="display:flex">
+    <div class="modal" style="max-width:450px;max-height:70vh;overflow-y:auto">
+      <h3>🍷 Boissons incluses — ${tblNameH(t)}</h3>
+      <p style="font-size:.8rem;color:#94a3b8;margin-bottom:1rem">Ajustez les quantités de chaque boisson comprise dans le prix :</p>
+      <div style="background:rgba(15,52,96,.3);border-radius:6px;margin-bottom:1rem">${drinksHtml}</div>
+      <div class="btn-row">
+        <button class="btn btn-ghost" onclick="closeDrinksEditor()">Annuler</button>
+        <button class="btn btn-primary" onclick="saveDrinksEditor()">✅ Enregistrer</button>
+      </div>
+    </div>
+  </div>`;
+  document.body.appendChild(modal);
+  modal.id='drinksModal';
+  modal.addEventListener('click',e=>{if(e.target.id==='drinksModal') closeDrinksEditor();});
+}
+function closeDrinksEditor(){
+  const m=document.getElementById('drinksModal');
+  if(m) m.remove();
+}
+function saveDrinksEditor(){
+  if(!currentTable) return;
+  const t=D.tables[currentTable];
+  t.includedDrinks = Object.values(D.products).filter(p=>p.category==='boisson').map(p=>{
+    const qty = parseInt(document.getElementById(`drinkQty-${p.id}`).value) || 0;
+    return qty > 0 ? {productId:p.id, qty} : null;
+  }).filter(d=>d);
+  logAction('Configuration', `Boissons ${tblName(t)} mises à jour`, 'edit');
+  closeDrinksEditor();
+  renderIncludedDrinks(t);
+  save();
+  notify(`✅ Boissons de ${tblName(t)} mises à jour`);
+}
+
+// ══════════════════════════════════════════════════════════════
+// PRODUITS (BOISSONS + GRILLADES)
+// ══════════════════════════════════════════════════════════════
+function switchProdTab(cat, btn){
+  currentProdTab=cat;
+  document.querySelectorAll('#produits .sub-tabs .sub-tab').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  const titles={boisson:'🥂 Stock des boissons',grillade:'🍖 Stock des grillades',all:'📦 Tous les produits'};
+  document.getElementById('stockTitle').textContent=titles[cat]||'📦 Stock';
+  renderProduits();
+}
+
+function renderProduits(){ renderProduitsStats(); renderInventory(); renderSalesUI(); renderSalesLog(); }
+
+function renderProduitsStats(){
+  const ps=Object.values(D.products);
+  const stock=ps.reduce((s,p)=>s+p.stock,0);
+  const sold=ps.reduce((s,p)=>s+p.sold,0);
+  const rev=ps.reduce((s,p)=>s+p.sold*p.price,0);
+  document.getElementById('produitsStats').innerHTML=`
+    <div class="stat-card"><div class="value">${stock}</div><div class="label">Stock total défini</div></div>
+    <div class="stat-card"><div class="value">${sold}</div><div class="label">Articles vendus</div></div>
+    <div class="stat-card"><div class="value">${stock-sold}</div><div class="label">Restants en stock</div></div>
+    <div class="stat-card"><div class="value">${eur(drinkRev())}</div><div class="label">Recettes boissons</div></div>
+    <div class="stat-card"><div class="value">${eur(grillRev())}</div><div class="label">Recettes grillades</div></div>
+    <div class="stat-card"><div class="value">${eur(rev)}</div><div class="label">Recettes totales</div></div>`;
+}
+
+function getFilteredProducts(){
+  const ps=Object.values(D.products);
+  if(currentProdTab==='all') return ps;
+  return ps.filter(p=>p.category===currentProdTab);
+}
+
+function renderInventory(){
+  const ps=getFilteredProducts();
+  const html=ps.map(p=>{
+    const rem=p.stock-p.sold;
+    const pct=p.stock>0?Math.round(rem/p.stock*100):0;
+    const catEmoji=p.category==='grillade'?'🍖':'🥂';
+    return `<div class="product-card">
+      <h4>${catEmoji} ${esc(p.name)}</h4>
+      <div style="font-size:.7rem;color:#94a3b8;margin-bottom:.4rem">Vendu: ${p.sold} | Restant: <span style="color:${rem<=3&&p.stock>0?'var(--danger)':'inherit'}">${rem}</span></div>
+      <div style="display:flex;gap:.38rem;align-items:center;margin-bottom:.28rem">
+        <label style="font-size:.7rem;color:#94a3b8">Stock:</label>
+        <input type="number" value="${p.stock}" min="0" style="width:62px;background:rgba(255,255,255,.05);border:1px solid rgba(212,175,55,.3);border-radius:4px;padding:.22rem .38rem;color:var(--text);font-size:.76rem"
+          onchange="updStock('${p.id}',this.value)">
+      </div>
+      <div style="display:flex;gap:.38rem;align-items:center;margin-bottom:.38rem">
+        <label style="font-size:.7rem;color:#94a3b8">Prix€:</label>
+        <input type="number" value="${p.price}" min="0" step=".5" style="width:52px;background:rgba(255,255,255,.05);border:1px solid rgba(212,175,55,.3);border-radius:4px;padding:.22rem .38rem;color:var(--text);font-size:.76rem"
+          onchange="updPrice('${p.id}',this.value)">
+      </div>
+      <div class="progress-bar"><div class="progress-fill" style="width:${pct}%;background:${pct<20?'var(--danger)':pct<50?'var(--warning)':'var(--success)'}"></div></div>
+      <div style="text-align:right;margin-top:.25rem">
+        <button onclick="delProduct('${p.id}')" style="background:none;border:none;color:#64748b;cursor:pointer;font-size:.68rem">🗑️ Suppr.</button>
+      </div>
+    </div>`;
+  }).join('');
+  document.getElementById('produitsInventory').innerHTML=`<div class="products-grid">${html}</div>`;
+}
+
+function renderSalesUI(){
+  const ps=getFilteredProducts();
+  const html=ps.map(p=>{
+    const rem=p.stock-p.sold;
+    const catEmoji=p.category==='grillade'?'🍖':'🥂';
+    return `<div style="display:flex;align-items:center;gap:.38rem;padding:.42rem;background:rgba(255,255,255,.03);border-radius:6px;margin-bottom:.28rem">
+      <span style="flex:1;font-size:.78rem">${catEmoji} ${esc(p.name)}</span>
+      <span style="font-size:.7rem;color:#94a3b8">${eur(p.price)}</span>
+      <span style="font-size:.68rem;color:${rem<=0?'var(--danger)':'#64748b'}">[${rem}]</span>
+      <div class="drink-controls" style="margin:0">
+        <button class="btn-minus" onclick="sale('${p.id}',-1)" ${p.sold<=0?'disabled':''}>−</button>
+        <span class="drink-count" style="min-width:26px">${p.sold}</span>
+        <button class="btn-plus" onclick="sale('${p.id}',1)" ${rem<=0?'disabled':''}  style="${rem<=0?'opacity:.4':''}">+</button>
+      </div>
+    </div>`;
+  }).join('');
+  document.getElementById('salesInterface').innerHTML=html||'<p style="color:#94a3b8;font-size:.78rem;text-align:center;padding:1rem">Aucun article dans cette catégorie</p>';
+}
+
+function renderSalesLog(){
+  const el=document.getElementById('salesLog');
+  if(!D.sales.length){el.innerHTML='<p style="color:#94a3b8;font-size:.76rem;text-align:center">Aucune vente</p>';return;}
+  el.innerHTML=[...D.sales].reverse().slice(0,60).map(s=>`
+    <div class="sale-entry">
+      <span>${s.cat==='grillade'?'🍖':'🥂'} ${esc(s.name)}</span>
+      <span style="color:${s.qty>0?'var(--success)':'var(--danger)'}">${s.qty>0?'+':''}${s.qty}</span>
+      <span style="color:#64748b">${s.time}</span>
+    </div>`).join('');
+}
+
+function updStock(id,v){ if(!canWrite('produits')){notify('🔒 Accès insuffisant','err');renderInventory();return;} D.products[id].stock=parseInt(v)||0; logAction('Produits','Stock '+D.products[id].name+' → '+D.products[id].stock,'edit'); save(); renderProduitsStats(); renderSalesUI(); }
+function updPrice(id,v){ if(!canWrite('config')){notify('🔒 Seul un responsable peut changer un prix','err');renderInventory();return;} D.products[id].price=parseFloat(v)||0; logAction('Produits','Prix '+D.products[id].name+' → '+D.products[id].price+' €','edit'); save(); renderProduitsStats(); renderSalesUI(); }
+
+function sale(id,qty){
+  if (!canWrite('produits')) { notify('🔒 Accès insuffisant pour enregistrer une vente'); return; }
+  const p=D.products[id]; if(!p) return;
+  if(qty>0&&(p.stock-p.sold)<=0){notify('Stock épuisé !','err');return;}
+  if(qty<0&&p.sold<=0) return;
+  const entry={name:p.name,qty,cat:p.category,
+    time:new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}),
+    ts:Date.now(),revenue:qty*p.price,
+    by:(FIREBASE_READY&&fbAuth.currentUser)?fbAuth.currentUser.email:'local'};
+  const done=()=>{ logAction('Ventes', qty>0?'Vente +1 '+p.name:'Correction -1 '+p.name, qty>0?'add':'remove', qty*p.price); };
+
+  if (FIREBASE_READY && fbAuth.currentUser) {
+    // Transaction : le compteur est incrémenté côté serveur, sans écraser
+    // les ventes enregistrées au même instant par un autre vendeur.
+    fbDb.ref(FB_DATA_PATH+'/products/'+id).transaction(prod => {
+      if (!prod) return prod;
+      const sold = prod.sold || 0, stock = prod.stock || 0;
+      if (qty>0 && stock-sold<=0) return;          // stock épuisé : on annule
+      if (qty<0 && sold<=0) return;
+      prod.sold = sold + qty;
+      return prod;
+    }).then(res => {
+      if (!res.committed) { notify('Stock épuisé !','err'); return; }
+      fbDb.ref(FB_DATA_PATH+'/sales').push(entry);
+      done();
+    }).catch(e => { console.error(e); notify('❌ Vente non enregistrée','err'); });
+    // Affichage immédiat (la base confirmera dans la seconde)
+    p.sold+=qty; D.sales.push(entry);
+    if (_lastSynced?.products) _lastSynced.products[id] = _clone(p);
+    renderProduits();
+    return;
+  }
+  // Mode local
+  p.sold+=qty; D.sales.push(entry); done();
+  save(); renderProduits();
+}
+
+function addProduct(){
+  if(!canWrite('config')){notify('🔒 Seul un responsable peut ajouter un produit','err');return;}
+  const name=document.getElementById('newProdName').value.trim();
+  const price=parseFloat(document.getElementById('newProdPrice').value)||0;
+  const cat=document.getElementById('newProdCat').value;
+  if(!name){notify('Entrez un nom','err');return;}
+  const id=name.toLowerCase().replace(/[^a-z0-9]/g,'-')+'-'+Date.now();
+  D.products[id]={id,name,price,stock:0,sold:0,category:cat};
+  document.getElementById('newProdName').value='';
+  document.getElementById('newProdPrice').value='';
+  save(); renderProduits(); notify(`✅ ${name} ajouté(e)`);
+}
+
+function delProduct(id){
+  if(!canWrite('config')){notify('🔒 Seul un responsable peut supprimer un produit','err');return;}
+  const p=D.products[id]; if(!p) return;
+  if(p.sold>0){notify('⚠️ Impossible : ce produit a déjà des ventes','err');return;}
+  if(!confirm('Supprimer « '+p.name+' » ?')) return;
+  delete D.products[id]; logAction('Produits','Produit supprimé : '+p.name,'remove'); save(); renderProduits();
+}
+
+// ══════════════════════════════════════════════════════════════
+// JOURNAUX D'ACTIVITÉ
+// ══════════════════════════════════════════════════════════════
+function logAction(page, action, type, amount) {
+  // type: 'add' | 'remove' | 'edit'
+  if (!FIREBASE_READY || !currentRole) return;
+  const email = fbAuth.currentUser ? fbAuth.currentUser.email : 'local';
+  const entry = {
+    ts:     Date.now(),
+    page:   page,
+    email:  email,
+    role:   currentRole,
+    action: action,
+    type:   type
+  };
+  if (amount !== undefined && amount !== null) entry.amount = amount;
+  fbDb.ref(FB_LOGS_PATH).push(entry).catch(console.error);
+}
+
+let _logsFilter = 'all';
+
+function filterLogs(type, btn) {
+  _logsFilter = type;
+  document.querySelectorAll('#journaux .sub-tab').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  renderJournaux();
+}
+
+function renderJournaux() {
+  if (!FIREBASE_READY) {
+    document.getElementById('logsContainer').innerHTML='<p style="color:#94a3b8;font-size:.78rem">Firebase requis pour les journaux.</p>';
+    return;
+  }
+  fbDb.ref(FB_LOGS_PATH).orderByChild('ts').limitToLast(200).once('value', snap => {
+    const val = snap.val();
+    if (!val) { document.getElementById('logsContainer').innerHTML='<p style="color:#94a3b8;font-size:.78rem;text-align:center;padding:1rem">Aucune activité enregistrée</p>'; return; }
+    let entries = Object.values(val).reverse();
+    if (_logsFilter !== 'all') entries = entries.filter(e=>e.type===_logsFilter);
+    const colors = { add:'#48bb78', remove:'#fc8181', edit:'#ed8936' };
+    const icons  = { add:'✅', remove:'🔴', edit:'✏️' };
+    document.getElementById('logsContainer').innerHTML = entries.map(e => {
+      const d   = new Date(e.ts);
+      const tsd = d.toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit',year:'numeric'});
+      const tsh = d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+      const r   = ROLES[e.role] || {label:e.role, emoji:'?', color:'#94a3b8'};
+      const col = colors[e.type] || '#94a3b8';
+      const amountHtml = (e.amount !== undefined && e.amount !== null)
+        ? `<span style="font-size:.88rem;font-weight:700;color:${e.amount>=0?'#48bb78':'#fc8181'};margin-left:.5rem">${e.amount>=0?'+':''}${e.amount.toLocaleString('fr-FR',{style:'currency',currency:'EUR'})}</span>`
+        : '';
+      return `<div style="display:flex;gap:.7rem;align-items:flex-start;padding:.75rem 0;border-bottom:1px solid rgba(255,255,255,.06)">
+        <span style="font-size:1.1rem;margin-top:.1rem">${icons[e.type]||'•'}</span>
+        <div style="flex:1;min-width:0">
+          <div style="font-size:.88rem;color:${col};font-weight:500">${esc(e.action)}${amountHtml}</div>
+          <div style="font-size:.74rem;margin-top:.22rem;display:flex;flex-wrap:wrap;gap:.4rem;align-items:center">
+            <span style="color:${r.color};background:rgba(0,0,0,.25);padding:.1rem .5rem;border-radius:20px">${r.emoji} ${r.label}</span>
+            <span style="color:#94a3b8">📄 ${esc(e.page)}</span>
+            <span style="color:#64748b">${esc(e.email)}</span>
+          </div>
+        </div>
+        <div style="text-align:right;white-space:nowrap;min-width:80px">
+          <div style="font-size:.82rem;color:#ffffff;font-weight:600">${tsh}</div>
+          <div style="font-size:.72rem;color:#94a3b8;margin-top:.1rem">${tsd}</div>
+        </div>
+      </div>`;
+    }).join('') || '<p style="color:#94a3b8;font-size:.78rem;text-align:center;padding:1rem">Aucun résultat pour ce filtre</p>';
+  });
+}
+
+// ══════════════════════════════════════════════════════════════
+// STATISTIQUES
+// ══════════════════════════════════════════════════════════════
+function renderStats(){
+  const ts=Object.values(D.tables);
+  const cap=ts.reduce((s,t)=>s+t.capacity,0);
+  const gu=ts.reduce((s,t)=>s+t.guests.length,0);
+  const fillP=cap>0?Math.round(gu/cap*100):0;
+  const revExp=ts.reduce((s,t)=>s+t.price,0);
+  const revPaid=ts.filter(t=>t.paid).reduce((s,t)=>s+t.price,0);
+  document.getElementById('fullStats').innerHTML=`
+    <div class="stat-card"><div class="value">${cap}</div><div class="label">Capacité totale</div></div>
+    <div class="stat-card"><div class="value">${gu}</div><div class="label">Invités enregistrés</div></div>
+    <div class="stat-card"><div class="value">${fillP}%</div><div class="label">Remplissage global</div></div>
+    <div class="stat-card"><div class="value">${eur(revExp)}</div><div class="label">CA potentiel places</div></div>
+    <div class="stat-card"><div class="value">${eur(revPaid)}</div><div class="label">CA encaissé places</div></div>
+    <div class="stat-card"><div class="value">${eur(prodRev())}</div><div class="label">Recettes produits</div></div>`;
+  let occ='',rev='',rows='';
+  for(const[cat,cfg] of Object.entries(CATS)){
+    const tbs=Object.values(D.tables).filter(t=>t.category===cat);
+    if(!tbs.length) continue;
+    const tc=tbs.reduce((s,t)=>s+t.capacity,0);
+    const tg=tbs.reduce((s,t)=>s+t.guests.length,0);
+    const fp=tc>0?Math.round(tg/tc*100):0;
+    const rExp=tbs.reduce((s,t)=>s+t.price,0);
+    const rPaid=tbs.filter(t=>t.paid).reduce((s,t)=>s+t.price,0);
+    const rp=rExp>0?Math.round(rPaid/rExp*100):0;
+    occ+=`<div style="margin-bottom:.85rem">
+      <div style="display:flex;justify-content:space-between;font-size:.8rem;margin-bottom:.22rem">
+        <span>${cfg.emoji} ${cfg.label} (${tbs.length})</span><span style="color:${cfg.color}">${tg}/${tc} — ${fp}%</span>
+      </div>
+      <div class="progress-bar"><div class="progress-fill" style="width:${fp}%;background:${cfg.color}"></div></div>
+    </div>`;
+    rev+=`<div style="margin-bottom:.85rem">
+      <div style="display:flex;justify-content:space-between;font-size:.8rem;margin-bottom:.22rem">
+        <span>${cfg.emoji} ${cfg.label}</span><span style="color:${cfg.color}">${eur(rPaid)} / ${eur(rExp)}</span>
+      </div>
+      <div class="progress-bar"><div class="progress-fill" style="width:${rp}%;background:${cfg.color}"></div></div>
+    </div>`;
+    rows+=`<tr>
+      <td><span class="badge" style="background:${cfg.bg};color:${cfg.textColor};border:1px solid ${cfg.border}">${cfg.emoji} ${cfg.label}</span></td>
+      <td>${tbs.length}</td><td>${tc}</td><td>${tg}</td>
+      <td><div style="display:flex;align-items:center;gap:.38rem">
+        <div class="progress-bar" style="min-width:48px;flex:1"><div class="progress-fill" style="width:${fp}%;background:${cfg.color}"></div></div>
+        <span>${fp}%</span></div></td>
+      <td>${eur(rExp)}</td>
+      <td style="color:${rp===100?'var(--success)':'inherit'}">${eur(rPaid)}</td>
+    </tr>`;
+  }
+  document.getElementById('occupancyBars').innerHTML=occ;
+  document.getElementById('revenueBars').innerHTML=rev;
+  document.getElementById('statsTableBody').innerHTML=rows;
+}
+
+// ══════════════════════════════════════════════════════════════
+// BILAN
+// ══════════════════════════════════════════════════════════════
+function renderBilan(){
+  let trHtml='', totExp=0, totPaid=0;
+  for(const[cat,cfg] of Object.entries(CATS)){
+    const tbs=Object.values(D.tables).filter(t=>t.category===cat);
+    if(!tbs.length) continue;
+    const exp=tbs.reduce((s,t)=>s+t.price,0);
+    const paid=tbs.filter(t=>t.paid).reduce((s,t)=>s+t.price,0);
+    totExp+=exp; totPaid+=paid;
+    trHtml+=`<div style="display:flex;justify-content:space-between;align-items:center;padding:.52rem 0;border-bottom:1px solid rgba(255,255,255,.05)">
+      <div><span style="color:${cfg.color}">${cfg.emoji} ${cfg.label}</span>
+        <span style="font-size:.7rem;color:#94a3b8;margin-left:.38rem">${tbs.filter(t=>t.paid).length} ${cfg.isFauteuil?'fauteuil(s) vendu(s)':'table(s) vendue(s)'} sur ${tbs.length}</span></div>
+      <div style="text-align:right"><div style="font-weight:bold">${eur(paid)}</div><div style="font-size:.7rem;color:#94a3b8">/ ${eur(exp)}</div></div>
+    </div>`;
+  }
+  trHtml+=`<div style="display:flex;justify-content:space-between;padding:.75rem 0;border-top:2px solid rgba(212,175,55,.3);margin-top:.38rem">
+    <strong>Total places</strong>
+    <div style="text-align:right"><div style="font-weight:bold;color:var(--accent);font-size:1rem">${eur(totPaid)}</div>
+    <div style="font-size:.7rem;color:#94a3b8">/ ${eur(totExp)}</div></div></div>`;
+  document.getElementById('tableRevenue').innerHTML=trHtml;
+
+  // Produits revenue
+  const boissons=Object.values(D.products).filter(p=>p.category==='boisson'&&p.sold>0);
+  const grillades=Object.values(D.products).filter(p=>p.category==='grillade'&&p.sold>0);
+  let drHtml='';
+  if(boissons.length){
+    drHtml+='<div style="font-size:.78rem;color:var(--accent);margin-bottom:.3rem">🥂 Boissons</div>';
+    boissons.forEach(p=>{const r=p.sold*p.price;drHtml+=`<div style="display:flex;justify-content:space-between;padding:.42rem 0;border-bottom:1px solid rgba(255,255,255,.04);font-size:.8rem"><span>${esc(p.name)} ×${p.sold}</span><strong>${eur(r)}</strong></div>`;});
+  }
+  if(grillades.length){
+    drHtml+=`<div style="font-size:.78rem;color:var(--accent);margin-top:.6rem;margin-bottom:.3rem">🍖 Grillades</div>`;
+    grillades.forEach(p=>{const r=p.sold*p.price;drHtml+=`<div style="display:flex;justify-content:space-between;padding:.42rem 0;border-bottom:1px solid rgba(255,255,255,.04);font-size:.8rem"><span>${esc(p.name)} ×${p.sold}</span><strong>${eur(r)}</strong></div>`;});
+  }
+  if(!boissons.length&&!grillades.length) drHtml='<p style="color:#94a3b8;font-size:.76rem">Aucune vente enregistrée</p>';
+  const totProd=prodRev();
+  drHtml+=`<div style="display:flex;justify-content:space-between;padding:.75rem 0;border-top:2px solid rgba(212,175,55,.3);margin-top:.38rem">
+    <strong>Total produits</strong><strong style="color:var(--accent)">${eur(totProd)}</strong></div>`;
+  document.getElementById('drinkRevenue').innerHTML=drHtml;
+
+  let expHtml='', totDep=0;
+  if(!D.expenses.length){expHtml='<p style="color:#94a3b8;font-size:.76rem">Aucune dépense enregistrée</p>';}
+  else{
+    D.expenses.forEach((e,i)=>{
+      if(e.corrected && e.amount < 0) {
+        // Entrée de correction : affichée pour traçabilité, exclue du total (l'original aussi exclu → net = 0)
+        expHtml+=`<div style="display:flex;justify-content:space-between;align-items:center;padding:.42rem 0;border-bottom:1px solid rgba(255,255,255,.04)">
+          <span style="font-size:.8rem;color:#fc8181">${esc(e.label)}</span>
+          <div style="display:flex;align-items:center;gap:.45rem">
+            <strong style="color:#fc8181">${eur(e.amount)}</strong>
+          </div>
+        </div>`;
+        // correction et original s'annulent → ni l'un ni l'autre n'est ajouté au total
+      } else if(e.corrected) {
+        // Dépense originale corrigée : barrée, grisée, exclue du total
+        expHtml+=`<div style="display:flex;justify-content:space-between;align-items:center;padding:.42rem 0;border-bottom:1px solid rgba(255,255,255,.04)">
+          <span style="font-size:.8rem;text-decoration:line-through;opacity:.5">${esc(e.label)}</span>
+          <div style="display:flex;align-items:center;gap:.45rem">
+            <strong style="color:var(--danger);text-decoration:line-through;opacity:.5">${eur(e.amount)}</strong>
+          </div>
+        </div>`;
+        // exclu du total
+      } else {
+        totDep+=e.amount;
+        expHtml+=`<div style="display:flex;justify-content:space-between;align-items:center;padding:.42rem 0;border-bottom:1px solid rgba(255,255,255,.04)">
+          <span style="font-size:.8rem">${esc(e.label)}</span>
+          <div style="display:flex;align-items:center;gap:.45rem">
+            <strong style="color:var(--danger)">${eur(e.amount)}</strong>
+            <button onclick="correctExpense(${i})" style="background:rgba(237,137,54,.15);border:1px solid rgba(237,137,54,.3);color:#ed8936;cursor:pointer;font-size:.72rem;border-radius:4px;padding:.15rem .4rem">⚡ Corriger</button>
+          </div>
+        </div>`;
+      }
+    });
+    expHtml+=`<div style="display:flex;justify-content:space-between;padding:.75rem 0;border-top:2px solid rgba(255,255,255,.08);margin-top:.3rem">
+      <strong>Total dépenses</strong><strong style="color:var(--danger)">${eur(totDep)}</strong></div>`;
+  }
+  document.getElementById('expensesSection').innerHTML=expHtml;
+
+  const net=totPaid+totProd-totDep;
+  document.getElementById('bilanTotal').innerHTML=`
+    <div style="margin-bottom:1.1rem">
+      <h3 style="color:#94a3b8;font-size:.82rem;margin-bottom:.85rem;letter-spacing:1px">📊 RÉCAPITULATIF</h3>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:.7rem;text-align:center">
+        <div><div style="font-size:.7rem;color:#94a3b8;margin-bottom:.22rem">Recettes places</div><div style="font-size:1.1rem;font-weight:bold;color:var(--success)">${eur(totPaid)}</div></div>
+        <div><div style="font-size:.7rem;color:#94a3b8;margin-bottom:.22rem">Recettes produits</div><div style="font-size:1.1rem;font-weight:bold;color:var(--success)">${eur(totProd)}</div></div>
+        <div><div style="font-size:.7rem;color:#94a3b8;margin-bottom:.22rem">Dépenses</div><div style="font-size:1.1rem;font-weight:bold;color:var(--danger)">${eur(totDep)}</div></div>
+      </div>
+    </div>
+    <div style="border-top:2px solid rgba(212,175,55,.3);padding-top:.9rem">
+      <div style="font-size:.8rem;color:#94a3b8;margin-bottom:.38rem;letter-spacing:1px">RÉSULTAT NET DE LA SOIRÉE</div>
+      <div class="total-amount" style="color:${net>=0?'var(--success)':'var(--danger)'}">${eur(net)}</div>
+      <div style="font-size:.7rem;color:#94a3b8;margin-top:.45rem">CA potentiel non encaissé : ${eur(totExp-totPaid)}</div>
+    </div>`;
+}
+
+function addExpense(){
+  if (!canWrite('bilan')) { notify('🔒 Accès insuffisant pour ajouter une dépense'); return; }
+  const label=document.getElementById('expenseLabel').value.trim();
+  const amount=parseFloat(document.getElementById('expenseAmount').value)||0;
+  if(!label||amount<=0){notify('Renseignez libellé et montant','err');return;}
+  D.expenses.push({label,amount});
+  document.getElementById('expenseLabel').value='';
+  document.getElementById('expenseAmount').value='';
+  logAction('Bilan','Dépense ajoutée : '+label,'add', amount);
+  save(); renderBilan();
+}
+function correctExpense(i){
+  if (!canWrite('bilan')) { notify('🔒 Accès insuffisant pour corriger une dépense'); return; }
+  const orig=D.expenses[i];
+  if(!orig||orig.corrected) return;
+  // Marquer l'originale comme corrigée
+  D.expenses[i]={...orig, corrected:true};
+  // Ajouter une entrée de correction avec montant négatif
+  D.expenses.push({label:'✗ Correction : '+orig.label, amount:-orig.amount, corrected:true});
+  logAction('Bilan','Correction dépense : '+orig.label,'remove', -orig.amount);
+  save(); renderBilan();
+}
+
+// ══════════════════════════════════════════════════════════════
+// UTILS
+// ══════════════════════════════════════════════════════════════
+function exportData(){
+  const blob=new Blob([JSON.stringify(D,null,2)],{type:'application/json'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url; a.download=`${ASSOCIATION_KEY}-${new Date().toISOString().slice(0,10)}.json`;
+  a.click(); URL.revokeObjectURL(url); notify('✅ Données exportées');
+}
+// ══════════════════════════════════════════════════════════════
+// RÉINITIALISATION SÉCURISÉE — VALIDATION PAR 2 ADMINS
+// ══════════════════════════════════════════════════════════════
+let _resetCode = null;
+let _resetInitiatedBy = null;
+let _resetConfirmedBy = null;
+let _resetTimer = null;
+let _pendingResetReq = null;
+
+function confirmReset() {
+  // Générer un code à 6 chiffres
+  _resetCode = Math.floor(100000 + Math.random() * 900000).toString();
+  document.getElementById('resetCodeDisplay').textContent = _resetCode;
+  // Afficher étape 1 uniquement
+  document.getElementById('resetStep1').style.display = '';
+  document.getElementById('resetStep2Waiting').style.display = 'none';
+  document.getElementById('resetStep2Validator').style.display = 'none';
+  document.getElementById('resetModal').classList.add('open');
+}
+
+function initiateReset() {
+  if (!_resetCode) return;
+  const curEmail = (FIREBASE_READY && fbAuth.currentUser) ? fbAuth.currentUser.email : 'Admin local';
+  _resetInitiatedBy = curEmail;
+
+  if (FIREBASE_READY && fbDb) {
+    // Stocker la demande dans Firebase pour notifier le second admin
+    fbDb.ref(FB_RESET_PATH).set({
+      code: _resetCode,
+      initiatedBy: curEmail,
+      initiatedAt: Date.now(),
+      expiresAt: Date.now() + 15 * 60 * 1000
+    });
+    // Montrer l'écran "en attente" à l'initiateur
+    document.getElementById('resetStep1').style.display = 'none';
+    document.getElementById('resetStep2Validator').style.display = 'none';
+    document.getElementById('resetWaitingInfo').textContent = `Initié par : ${curEmail}`;
+    document.getElementById('resetStep2Waiting').style.display = '';
+  } else {
+    // Mode local : montrer directement la saisie du code
+    document.getElementById('resetStep1').style.display = 'none';
+    document.getElementById('resetStep2Waiting').style.display = 'none';
+    document.getElementById('resetValidatorInfo').textContent = `Mode local — le second admin doit saisir le code ici même.`;
+    document.getElementById('resetStep2Validator').style.display = '';
+    document.getElementById('resetCodeInput').value = '';
+    document.getElementById('resetCodeInput').focus();
+  }
+
+  // Auto-expiration 15 min
+  if (_resetTimer) clearTimeout(_resetTimer);
+  _resetTimer = setTimeout(() => {
+    cancelReset();
+    notify('⏱️ Demande de réinitialisation expirée');
+  }, 15 * 60 * 1000);
+}
+
+function openResetValidation(req) {
+  // Appelé par le second admin depuis le bandeau de notification
+  _resetCode = req.code;
+  _resetInitiatedBy = req.initiatedBy;
+  document.getElementById('resetStep1').style.display = 'none';
+  document.getElementById('resetStep2Waiting').style.display = 'none';
+  document.getElementById('resetValidatorInfo').textContent = `Demande initiée par : ${req.initiatedBy}`;
+  document.getElementById('resetStep2Validator').style.display = '';
+  document.getElementById('resetCodeInput').value = '';
+  document.getElementById('resetModal').classList.add('open');
+  setTimeout(() => document.getElementById('resetCodeInput').focus(), 100);
+  document.getElementById('resetNotif').style.display = 'none';
+}
+
+function validateReset() {
+  const entered = (document.getElementById('resetCodeInput').value || '').trim();
+
+  // Bloquer l'auto-validation : l'initiateur ne peut pas valider lui-même
+  if (FIREBASE_READY && fbAuth.currentUser && fbAuth.currentUser.email === _resetInitiatedBy) {
+    notify('❌ Vous ne pouvez pas valider votre propre demande de réinitialisation');
+    return;
+  }
+  if (!entered) { notify('❌ Veuillez saisir le code de validation'); return; }
+
+  if (entered === _resetCode && _resetCode) {
+    _resetConfirmedBy = (FIREBASE_READY && fbAuth.currentUser) ? fbAuth.currentUser.email : 'Admin local';
+    _doReset();
+  } else {
+    notify('❌ Code invalide — réinitialisation refusée');
+    document.getElementById('resetCodeInput').value = '';
+    document.getElementById('resetCodeInput').focus();
+  }
+}
+
+async function saveBackupBeforeReset() {
+  const now = new Date();
+  const dateStr = now.toLocaleDateString('fr-FR').replace(/\//g,'-');
+  const timeStr = now.toLocaleTimeString('fr-FR').replace(/:/g,'h').substring(0,7);
+  const stamp   = now.toISOString();
+
+  // ── 1. Calcul du résumé financier (corrigé : utilise la vraie structure des données) ──
+  const allTables = Object.values(D.tables || {});
+  const tablesTotal     = allTables.length;
+  const tablesSoldCount = allTables.filter(t => t.paid).length;
+  const placesTotal     = allTables.reduce((s, t) => s + (t.capacity || 0), 0);
+  const placesSold      = allTables.reduce((s, t) => s + (Array.isArray(t.guests) ? t.guests.length : 0), 0);
+  const recettesTables  = allTables.filter(t => t.paid).reduce((s, t) => s + (t.price || 0), 0);
+  const recettesVentes  = prodRev();
+  const expenses        = Array.isArray(D.expenses) ? D.expenses : [];
+  const depensesNettes  = expenses.filter(e => !e.corrected).reduce((s, e) => s + (e.amount || 0), 0);
+  const resultatNet     = recettesTables + recettesVentes - depensesNettes;
+  const assocName = (D.event && D.event.associationName) ? D.event.associationName : ASSOCIATION_KEY;
+  const eventDate = (D.event && D.event.eventDate) ? D.event.eventDate : '';
+
+  // ── 2. Objet de sauvegarde complet ──
+  const backup = {
+    meta: { timestamp: stamp, association: ASSOCIATION_KEY, event: assocName, eventDate,
+            exportedBy:  (FIREBASE_READY && fbAuth.currentUser) ? fbAuth.currentUser.email : 'local',
+            initiatedBy: _resetInitiatedBy || '—',
+            confirmedBy: _resetConfirmedBy || '—' },
+    summary: { tablesSold: tablesSoldCount, tablesTotal, placesSold, placesTotal,
+               recettesTables, recettesVentes, depensesNettes, resultatNet },
+    data: JSON.parse(JSON.stringify(D))
+  };
+
+  // ── 3. Téléchargement JSON ──
+  try {
+    const blob = new Blob([JSON.stringify(backup, null, 2)], {type:'application/json'});
+    const url  = URL.createObjectURL(blob);
+    const a    = document.createElement('a');
+    a.href     = url;
+    a.download = 'sauvegarde-' + ASSOCIATION_KEY + '-' + dateStr + '_' + timeStr + '.json';
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  } catch(e) { console.warn('Téléchargement backup échoué', e); }
+
+  // ── 4. Sauvegarde Firebase (nœud backups/) ──
+  if (FIREBASE_READY && fbDb) {
+    try {
+      await fbDb.ref('backups/' + ASSOCIATION_KEY).push(backup);
+    } catch(e) { console.warn('Backup Firebase échoué', e); }
+  }
+
+  // ── 5. Email aux administrateurs ──
+  const fmt = n => n.toLocaleString('fr-FR', {minimumFractionDigits:2, maximumFractionDigits:2});
+  const body =
+    'Bonjour,%0A%0A' +
+    'Voici le résumé complet avant réinitialisation de l\'application ' + encodeURIComponent(assocName) + '.%0A%0A' +
+    '📅 Date de la soirée : ' + encodeURIComponent(eventDate || 'Non renseignée') + '%0A' +
+    '🕐 Sauvegarde effectuée le : ' + encodeURIComponent(now.toLocaleString('fr-FR')) + '%0A%0A' +
+    '── VALIDATION DE LA RÉINITIALISATION ──%0A' +
+    '🔐 Admin initiateur  : ' + encodeURIComponent(_resetInitiatedBy || '—') + '%0A' +
+    '✅ Admin validateur  : ' + encodeURIComponent(_resetConfirmedBy || '—') + '%0A%0A' +
+    '── RÉSUMÉ FINANCIER ──%0A' +
+    '🪑 Tables vendues : ' + tablesSoldCount + ' / ' + tablesTotal + '%0A' +
+    '👥 Places occupées : ' + placesSold + ' / ' + placesTotal + '%0A' +
+    '💶 Recettes tables : ' + encodeURIComponent(fmt(recettesTables) + ' €') + '%0A' +
+    '🥂 Recettes ventes : ' + encodeURIComponent(fmt(recettesVentes) + ' €') + '%0A' +
+    '💸 Dépenses nettes : ' + encodeURIComponent(fmt(depensesNettes) + ' €') + '%0A' +
+    '✅ Résultat net    : ' + encodeURIComponent(fmt(resultatNet) + ' €') + '%0A%0A' +
+    'Le fichier JSON complet a été téléchargé automatiquement et enregistré dans Firebase.%0A%0A' +
+    'Cordialement,%0AL\'application Gestion Soirée Gala';
+
+  // Récupérer tous les emails admin depuis Firebase
+  let adminEmails = [SUPER_ADMIN_EMAIL];
+  if (FIREBASE_READY && fbDb) {
+    try {
+      const snap = await fbDb.ref(FB_ROLES_PATH).once('value');
+      const rolesData = snap.val() || {};
+      // Les rôles sont stockés sous la forme { "prenom_nom@mail_com": "responsable" }
+      Object.entries(rolesData).forEach(([key, role]) => {
+        const mail = key.replace(/_/g, '.');
+        if ((role === 'superadmin' || role === 'responsable') && !adminEmails.includes(mail)) adminEmails.push(mail);
+      });
+    } catch(e) { console.warn('Récupération admins échouée', e); }
+  }
+
+  const subject = encodeURIComponent('[GALA] Sauvegarde avant réinitialisation — ' + assocName + ' — ' + now.toLocaleDateString('fr-FR'));
+  window.location.href = 'mailto:' + adminEmails.join(',') + '?subject=' + subject + '&body=' + body;
+
+  // Attente courte pour laisser le client mail s'ouvrir
+  await new Promise(res => setTimeout(res, 1500));
+}
+
+function _doReset() {
+  saveBackupBeforeReset().finally(() => {
+    cancelReset();
+    localStorage.removeItem(LS_KEY); localStorage.removeItem('pbg2026v2'); localStorage.removeItem('pbg2026');
+    const savedEvent = D.event || defaultEvent(); // conserver les infos événement
+    D = {event:savedEvent, config:defaultConfig(), tables:{}, products:{}, sales:[], expenses:[]};
+    D.tables = mkTables(D.config); D.products = mkProducts();
+    renderHeader();
+    try { localStorage.setItem(LS_KEY, JSON.stringify(D)); } catch(e) {}
+    if (FIREBASE_READY && fbDb) {
+      _lastSynced = _clone(D);
+      fbDb.ref(FB_DATA_PATH).set(D).catch(console.error);
+      fbDb.ref(FB_RESET_PATH).remove();
+    }
+    showSection('dashboard');
+    notify('✅ Données réinitialisées — sauvegarde effectuée et envoyée aux administrateurs');
+  });
+}
+
+function cancelReset() {
+  document.getElementById('resetModal').classList.remove('open');
+  if (_resetTimer) clearTimeout(_resetTimer);
+  const curEmail = (FIREBASE_READY && fbAuth.currentUser) ? fbAuth.currentUser.email : null;
+  if (FIREBASE_READY && fbDb && (!curEmail || curEmail === _resetInitiatedBy)) {
+    fbDb.ref(FB_RESET_PATH).remove();
+  }
+  _resetCode = null; _resetInitiatedBy = null; _resetConfirmedBy = null; _resetTimer = null;
+}
+
+// ══════════════════════════════════════════════════════════════
+// CONFIRMATION AVANT FERMETURE
+// ══════════════════════════════════════════════════════════════
+window.addEventListener('beforeunload', function(e) {
+  // Avertir seulement si des modifications ne sont pas encore parties au serveur
+  if (FIREBASE_READY && _online) return;
+  e.preventDefault();
+  e.returnValue = 'Des modifications ne sont peut-être pas encore envoyées. Quitter quand même ?';
+  return e.returnValue;
+});
+
+// ══════════════════════════════════════════════════════════════
+// INIT
+// ══════════════════════════════════════════════════════════════
+// ── Activation du mode admin (ou retrait) ──
+function setAdminMode(on) {
+  if (on) {
+    document.body.classList.add('is-admin');
+  } else {
+    document.body.classList.remove('is-admin');
+    // Si on était sur une section admin, retour au dashboard
+    const cur = document.querySelector('.section.active')?.id;
+    if (cur === 'config' || cur === 'produits') showSection('dashboard');
+  }
+}
+
+// ── Système de rôles ──
+function setRole(role) {
+  currentRole = role;
+  // Retirer toutes les classes role-*
+  document.body.className = document.body.className.replace(/\brole-\S+/g,'').trim();
+  document.body.classList.remove('is-authenticated','is-superadmin','is-admin');
+  if (role) {
+    document.body.classList.add('role-' + role);
+    document.body.classList.add('is-authenticated');
+    if (role === 'superadmin') {
+      document.body.classList.add('is-superadmin');
+      document.body.classList.add('is-admin'); // compatibilité
+    }
+  }
+  // Badge dans #userBar
+  const existing = document.getElementById('roleBadge');
+  if (existing) existing.remove();
+  if (role && ROLES[role]) {
+    const r = ROLES[role];
+    const badge = document.createElement('span');
+    badge.id = 'roleBadge';
+    badge.style.cssText = `display:inline-flex;align-items:center;gap:.35rem;font-size:.72rem;padding:.2rem .7rem;border-radius:20px;background:rgba(0,0,0,.3);color:${r.color};margin-left:.5rem`;
+    badge.textContent = r.emoji + ' ' + r.label;
+    const userEmailEl = document.getElementById('userEmail');
+    if (userEmailEl) userEmailEl.parentNode.appendChild(badge);
+  }
+  // Mettre à jour la nav
+  updateNavTabs();
+  // Navigation selon rôle
+  if (!role) {
+    // Non connecté : écran d'accueil
+    document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+    const w = document.getElementById('welcome');
+    if (w) w.classList.add('active');
+  } else {
+    // Tous les rôles connectés → tableau de bord
+    showSection('dashboard');
+  }
+}
+
+function canWrite(page) {
+  if (currentRole === 'superadmin') return true;
+  if (currentRole === 'responsable') return true; // même droits que superadmin sauf nom association
+  if (currentRole === 'vendeur' && page === 'produits') return true;
+  if (currentRole === 'comptable' && page === 'bilan') return true;
+  return false;
+}
+
+function isAuthenticated() { return currentRole !== null; }
+
+// ── Gestion des rôles Firebase ──
+function togglePwdVisibility() {
+  const inp = document.getElementById('rolePassword');
+  const btn = document.getElementById('pwdToggleBtn');
+  if (inp.type === 'password') { inp.type = 'text';  btn.textContent = '🙈'; }
+  else                          { inp.type = 'password'; btn.textContent = '👁️'; }
+}
+
+function assignRole() {
+  if (!canWrite('config')) { notify('🔒 Accès insuffisant', 'err'); return; }
+  const email    = document.getElementById('roleEmail').value.trim().toLowerCase();
+  const role     = document.getElementById('roleSelect').value;
+  const password = document.getElementById('rolePassword').value;
+  const msgEl    = document.getElementById('roleFormMsg');
+  if (!email)    { msgEl.style.color='var(--danger)'; msgEl.textContent='⚠️ Saisissez un email.'; return; }
+  if (!password || password.length < 6) { msgEl.style.color='var(--danger)'; msgEl.textContent='⚠️ Mot de passe requis (6 caractères min).'; return; }
+
+  msgEl.style.color='#94a3b8'; msgEl.textContent='Création du compte en cours…';
+
+  // Créer l'utilisateur via Firebase Auth REST API (sans déconnecter l'admin)
+  fetch('https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=' + firebaseConfig.apiKey, {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ email, password, returnSecureToken: false })
+  })
+  .then(r => r.json())
+  .then(data => {
+    if (data.error) {
+      const errs = {
+        'EMAIL_EXISTS':         '❌ Cet email est déjà enregistré.',
+        'WEAK_PASSWORD':        '❌ Mot de passe trop faible (6 caractères min).',
+        'INVALID_EMAIL':        '❌ Email invalide.',
+        'TOO_MANY_ATTEMPTS_TRY_LATER': '❌ Trop de tentatives, réessayez plus tard.'
+      };
+      msgEl.style.color='var(--danger)';
+      msgEl.textContent = errs[data.error.message] || '❌ ' + data.error.message;
+      return;
+    }
+    // Compte créé — enregistrer le rôle dans Firebase
+    const emailKey = email.replace(/\./g,'_');
+    return fbDb.ref(FB_ROLES_PATH + '/' + emailKey).set(role)
+      .then(() => fbDb.ref('firstLogins/' + ASSOCIATION_KEY + '/' + emailKey).set(true))
+      .then(() => {
+        msgEl.style.color='var(--success)';
+        msgEl.textContent='✅ Compte créé et rôle ' + (ROLES[role]?.label||role) + ' attribué à ' + email;
+        document.getElementById('roleEmail').value='';
+        document.getElementById('rolePassword').value='';
+        document.getElementById('pwdToggleBtn').textContent='👁️';
+        document.getElementById('rolePassword').type='password';
+        renderRolesList();
+      });
+  })
+  .catch(() => { msgEl.style.color='var(--danger)'; msgEl.textContent='❌ Erreur réseau.'; });
+}
+
+function renderRolesList() {
+  if (!FIREBASE_READY) return;
+  fbDb.ref(FB_ROLES_PATH).once('value', snap => {
+    const roles = snap.val() || {};
+    const entries = Object.entries(roles);
+    const el = document.getElementById('rolesList');
+    if (!el) return;
+    if (!entries.length) { el.innerHTML='<p style="font-size:.76rem;color:#94a3b8">Aucun rôle attribué</p>'; return; }
+    el.innerHTML = entries.map(([key, role]) => {
+      const email = key.replace(/_/g,'.');
+      const r = ROLES[role] || {label:role, emoji:'?', color:'#94a3b8'};
+      return `<div style="display:flex;justify-content:space-between;align-items:center;padding:.42rem 0;border-bottom:1px solid rgba(255,255,255,.05)">
+        <span style="font-size:.82rem">${esc(email)}</span>
+        <div style="display:flex;align-items:center;gap:.6rem">
+          <span style="font-size:.74rem;color:${r.color};background:rgba(0,0,0,.25);padding:.18rem .6rem;border-radius:20px">${r.emoji} ${r.label}</span>
+          <button onclick="removeRole('${key}')" style="background:none;border:none;color:#64748b;cursor:pointer;font-size:.76rem">✕</button>
+        </div>
+      </div>`;
+    }).join('');
+  });
+}
+
+function removeRole(key) {
+  if (!canWrite('config')) { notify('🔒 Accès insuffisant', 'err'); return; }
+  if (!confirm('Retirer le rôle de ' + key.replace(/_/g,'.') + ' ?')) return;
+  fbDb.ref(FB_ROLES_PATH + '/' + key).remove()
+    .then(() => { notify('✅ Rôle supprimé'); renderRolesList(); })
+    .catch(() => notify('Erreur', 'err'));
+}
+
+let _online = true;
+let _dataListening = false;
+let _renderTimer = null;
+
+function startDataListener() {
+  if (_dataListening) return;
+  _dataListening = true;
+  fbDb.ref(FB_DATA_PATH).on('value', snapshot => {
+    const remote = snapshot.val();
+    _lastSynced = _clone(remote) || {};
+    if (remote) {
+      applyRemoteData(remote);
+      try { localStorage.setItem(LS_KEY, JSON.stringify(D)); } catch(e) {}
+    }
+    // Regrouper les rafraîchissements (plusieurs ventes à la suite = 1 seul affichage)
+    clearTimeout(_renderTimer);
+    _renderTimer = setTimeout(() => {
+      renderHeader();
+      const active = document.querySelector('.section.active')?.id || 'dashboard';
+      render(active);
+    }, 60);
+  }, err => {
+    _dataListening = false;
+    console.error('Lecture Firebase refusée :', err);
+  });
+}
+function stopDataListener() {
+  if (!_dataListening) return;
+  fbDb.ref(FB_DATA_PATH).off('value');
+  _dataListening = false;
+}
+
+if (FIREBASE_READY) {
+  // Indicateur réseau : utile dans une salle où le Wi-Fi / la 4G est instable
+  const netBadge = document.createElement('div');
+  netBadge.id = 'netBadge';
+  netBadge.style.cssText = 'display:none;position:fixed;bottom:.8rem;left:50%;transform:translateX(-50%);z-index:3000;background:#7c2d12;color:#fff;border:1px solid #fb923c;border-radius:20px;padding:.45rem 1rem;font-size:.8rem;box-shadow:0 4px 14px rgba(0,0,0,.4)';
+  netBadge.textContent = '📡 Hors ligne — vos saisies seront envoyées dès le retour du réseau. Ne fermez pas la page.';
+  document.body.appendChild(netBadge);
+  let _firstConn = true;
+  fbDb.ref('.info/connected').on('value', snap => {
+    _online = snap.val() === true;
+    if (_firstConn && !_online) { _firstConn = false; return; } // état initial : pas encore connecté
+    _firstConn = false;
+    netBadge.style.display = _online ? 'none' : 'block';
+  });
+
+  // Surveiller l'authentification admin
+  fbAuth.onAuthStateChanged(user => {
+    if (user) {
+      // ── UTILISATEUR CONNECTÉ ──
+      startDataListener();
+      hideLogin();
+      document.getElementById('userBar').style.display = 'flex';
+      document.getElementById('userEmail').textContent = user.email;
+
+      // Attribuer le rôle
+      if (user.email === SUPER_ADMIN_EMAIL) {
+        setRole('superadmin');
+      } else {
+        const emailKey = user.email.replace(/\./g,'_');
+        fbDb.ref(FB_ROLES_PATH + '/' + emailKey).once('value', snap => {
+          const role = snap.val() || 'membre';
+          setRole(role);
+          // Vérifier première connexion
+          fbDb.ref('firstLogins/' + ASSOCIATION_KEY + '/' + emailKey).once('value', fSnap => {
+            if (fSnap.val() === true) {
+              showFirstLoginModal(user.email, emailKey);
+            }
+          });
+        });
+      }
+
+      // Écouter les demandes de réinitialisation (second admin)
+      fbDb.ref(FB_RESET_PATH).on('value', snapshot => {
+        const req = snapshot.val();
+        const curEmail = fbAuth.currentUser ? fbAuth.currentUser.email : null;
+        if (req && Date.now() < req.expiresAt && req.initiatedBy !== curEmail) {
+          _pendingResetReq = req;
+          document.getElementById('resetNotifText').textContent =
+            `🔐 ${req.initiatedBy} demande une réinitialisation complète des données. Votre validation est requise.`;
+          const nb = document.getElementById('resetNotif');
+          nb.style.display = 'flex';
+          document.getElementById('resetNotifValidateBtn').onclick = () => openResetValidation(req);
+        } else {
+          _pendingResetReq = null;
+          document.getElementById('resetNotif').style.display = 'none';
+          if (!req && document.getElementById('resetModal').classList.contains('open')) {
+            document.getElementById('resetModal').classList.remove('open');
+          }
+        }
+      });
+    } else {
+      // ── VISITEUR (non connecté) ──
+      stopDataListener();
+      fbDb.ref(FB_RESET_PATH).off('value');
+      setRole(null);
+      document.getElementById('userBar').style.display = 'none';
+    }
+  });
+} else {
+  // Mode local (Firebase non configuré) : fonctionnement sans connexion
+  load();
+  hideLogin();
+  setRole('superadmin'); // local = pas de restriction
+  renderHeader();
+  renderDashboard();
+}
+
+// ══════════════════════════════════════════════════════════════
+// PREMIÈRE CONNEXION — CHANGEMENT DE MOT DE PASSE OBLIGATOIRE
+// ══════════════════════════════════════════════════════════════
+function showFirstLoginModal(email, emailKey) {
+  // Créer le modal s'il n'existe pas
+  if (!document.getElementById('firstLoginModal')) {
+    const m = document.createElement('div');
+    m.id = 'firstLoginModal';
+    m.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:2000;display:flex;align-items:center;justify-content:center;';
+    m.innerHTML = `
+      <div style="background:#16213e;border:2px solid var(--accent);border-radius:20px;padding:2.2rem;width:90%;max-width:420px;text-align:center">
+        <div style="font-size:2rem;margin-bottom:.6rem">🔐</div>
+        <h3 style="color:var(--accent);font-size:1.2rem;margin-bottom:.4rem">Première connexion</h3>
+        <p style="color:#94a3b8;font-size:.82rem;margin-bottom:1.5rem">Par sécurité, veuillez définir un nouveau mot de passe personnel.</p>
+        <div style="position:relative;margin-bottom:.7rem">
+          <input id="newPwd1" type="password" placeholder="Nouveau mot de passe" style="width:100%;background:rgba(255,255,255,.07);border:1px solid rgba(212,175,55,.3);border-radius:8px;padding:.75rem 2.5rem .75rem 1rem;color:var(--text);font-size:.92rem;outline:none">
+          <button onclick="toggleFirstPwd('newPwd1','eye1')" style="position:absolute;right:.5rem;top:50%;transform:translateY(-50%);background:none;border:none;color:#94a3b8;cursor:pointer;font-size:1rem" id="eye1">👁️</button>
+        </div>
+        <div style="position:relative;margin-bottom:1.2rem">
+          <input id="newPwd2" type="password" placeholder="Confirmer le mot de passe" style="width:100%;background:rgba(255,255,255,.07);border:1px solid rgba(212,175,55,.3);border-radius:8px;padding:.75rem 2.5rem .75rem 1rem;color:var(--text);font-size:.92rem;outline:none">
+          <button onclick="toggleFirstPwd('newPwd2','eye2')" style="position:absolute;right:.5rem;top:50%;transform:translateY(-50%);background:none;border:none;color:#94a3b8;cursor:pointer;font-size:1rem" id="eye2">👁️</button>
+        </div>
+        <div id="firstPwdMsg" style="font-size:.76rem;min-height:1rem;margin-bottom:.8rem;color:var(--danger)"></div>
+        <button onclick="submitFirstPassword('${emailKey}')" style="width:100%;background:var(--accent);color:#1a1a2e;border:none;border-radius:8px;padding:.85rem;font-size:.95rem;font-weight:700;cursor:pointer">✅ Enregistrer mon mot de passe</button>
+      </div>`;
+    document.body.appendChild(m);
+  }
+  document.getElementById('firstLoginModal').style.display = 'flex';
+}
+
+function toggleFirstPwd(inputId, btnId) {
+  const inp = document.getElementById(inputId);
+  const btn = document.getElementById(btnId);
+  if (inp.type === 'password') { inp.type = 'text'; btn.textContent = '🙈'; }
+  else { inp.type = 'password'; btn.textContent = '👁️'; }
+}
+
+function submitFirstPassword(emailKey) {
+  const p1 = document.getElementById('newPwd1').value;
+  const p2 = document.getElementById('newPwd2').value;
+  const msg = document.getElementById('firstPwdMsg');
+  if (!p1 || p1.length < 6) { msg.textContent = '⚠️ Minimum 6 caractères'; return; }
+  if (p1 !== p2) { msg.textContent = '⚠️ Les mots de passe ne correspondent pas'; return; }
+  msg.style.color = '#94a3b8';
+  msg.textContent = 'Mise à jour en cours…';
+
+  // Utiliser Firebase Auth REST API pour changer le mot de passe
+  fbAuth.currentUser.getIdToken(true).then(idToken => {
+    return fetch('https://identitytoolkit.googleapis.com/v1/accounts:update?key=' + firebaseConfig.apiKey, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ idToken, password: p1, returnSecureToken: false })
+    });
+  })
+  .then(r => r.json())
+  .then(data => {
+    if (data.error) {
+      msg.style.color = 'var(--danger)';
+      msg.textContent = '❌ ' + (data.error.message || 'Erreur');
+      return;
+    }
+    // Supprimer le flag firstLogin
+    fbDb.ref('firstLogins/' + ASSOCIATION_KEY + '/' + emailKey).remove();
+    document.getElementById('firstLoginModal').style.display = 'none';
+    notify('✅ Mot de passe mis à jour avec succès !');
+    logAction('Connexion', 'Mot de passe modifié à la première connexion', 'edit');
+  })
+  .catch(() => {
+    msg.style.color = 'var(--danger)';
+    msg.textContent = '❌ Erreur réseau';
+  });
+}
+</script>
+</body>
+</html>
