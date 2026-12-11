@@ -228,7 +228,7 @@ body.is-authenticated #roleLoginBtns{display:none!important;}
 <header>
   <div style="font-size:.62rem;letter-spacing:3px;color:#94a3b8;margin-bottom:.3rem">ASSOCIATION</div>
   <h1 id="headerName">💃🕺 GALA ASSOCIATION 💃🕺</h1>
-  <p id="headerInfo">Soirée de Gala &bull; 10 Octobre 2026 &bull; 14 rue de la pointe, 93130 Noisy-Le-Sec</p>
+  <p id="headerInfo">Soirée de Gala</p>
   <p style="font-size:.6rem;color:#4a5568;margin-top:.4rem;letter-spacing:.5px">
     Développé par <strong style="color:#64748b">G. FONGA</strong> &bull;
     <a href="mailto:fongagilbert@gmail.com" style="color:#64748b;text-decoration:none">fongagilbert@gmail.com</a>
@@ -326,7 +326,7 @@ body.is-authenticated #roleLoginBtns{display:none!important;}
       </div>
       <div>
         <label style="font-size:.78rem;color:#94a3b8;display:block;margin-bottom:.35rem">📍 Adresse / Lieu</label>
-        <input id="evAddress" type="text" placeholder="Ex : 14 rue de la pointe, 93130 Noisy-Le-Sec"
+        <input id="evAddress" type="text" placeholder="Ex : 12 rue de la Salle, 75000 Paris"
           style="width:100%;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.15);border-radius:8px;padding:.6rem .9rem;color:var(--text);font-size:.88rem">
       </div>
     </div>
@@ -532,7 +532,7 @@ body.is-authenticated #roleLoginBtns{display:none!important;}
 <div id="bilan" class="section">
   <div class="card">
     <h2>💰 Bilan Financier — Soirée Gala <span class="assocNameTxt">GALA ASSOCIATION</span></h2>
-    <p style="font-size:.76rem;color:#94a3b8;margin-bottom:1.3rem">10 Octobre 2026 &bull; 14 rue de la pointe, 93130 Noisy-Le-Sec</p>
+    <p class="evInfoTxt" style="font-size:.76rem;color:#94a3b8;margin-bottom:1.3rem"></p>
     <div class="bilan-grid">
       <div><h3 style="color:var(--accent);margin-bottom:.85rem">🎪 Recettes des places</h3><div id="tableRevenue"></div></div>
       <div>
@@ -757,9 +757,9 @@ function defaultConfig() {
 
 function defaultEvent() {
   return {
-    associationName: 'PERLES BANGOU',
-    eventDate: '10 Octobre 2026',
-    address: '14 rue de la pointe, 93130 Noisy-Le-Sec'
+    associationName: 'GALA ASSOCIATION',
+    eventDate: 'Date à définir',
+    address: 'Lieu à définir'
   };
 }
 
@@ -832,8 +832,8 @@ let currentProdTab = 'boisson', currentNameCat = 'all', nameEditId = null;
 // ── ZONE 1 : Identifiant unique de l'association ─────────────
 // Utilisé comme clé dans Firebase et comme clé localStorage.
 // Choisir un slug simple, sans espaces ni accents.
-// Exemples : 'perles-bangou', 'amicale-ivoire', 'gala-soleil'
-const ASSOCIATION_KEY = 'perles-bangou';
+// Exemples : 'gala-association', 'amicale-ivoire', 'gala-soleil'
+const ASSOCIATION_KEY = 'gala-association';
 
 // ── Super Admin : seul cet email peut modifier les infos d'association ──
 const SUPER_ADMIN_EMAIL = 'fongagilbert@gmail.com';
@@ -850,13 +850,13 @@ const ROLES = {
 // Récupérer ces valeurs dans la console Firebase de votre projet.
 // Un seul projet Firebase peut héberger TOUTES les associations.
 const firebaseConfig = {
-  apiKey:            "AIzaSyD4KIbqoVaoFJ68OQt1PjqDGFoFxIcnl3A",
-  authDomain:        "perles-bangou-gala.firebaseapp.com",
-  databaseURL:       "https://perles-bangou-gala-default-rtdb.europe-west1.firebasedatabase.app",
-  projectId:         "perles-bangou-gala",
-  storageBucket:     "perles-bangou-gala.firebasestorage.app",
-  messagingSenderId: "522792500458",
-  appId:             "1:522792500458:web:122db14b0048004bf92b93"
+  apiKey:            "AIzaSyBOch95TXyqkr6Wr1bRfYAvcvWMKurPQlc",
+  authDomain:        "gala-association.firebaseapp.com",
+  databaseURL:       "https://gala-association-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId:         "gala-association",
+  storageBucket:     "gala-association.firebasestorage.app",
+  messagingSenderId: "858777347170",
+  appId:             "1:858777347170:web:4bf0f318677d456e8bdd3b"
 };
 // ─────────────────────────────────────────────────────────────
 
@@ -921,7 +921,7 @@ function save() {
 
 function load() {
   // Chargement local (fallback)
-  const s = localStorage.getItem(LS_KEY) || localStorage.getItem('pbg2026v2') || localStorage.getItem('pbg2026');
+  const s = localStorage.getItem(LS_KEY);
   if (s) {
     try {
       const p = JSON.parse(s);
@@ -1157,6 +1157,7 @@ function renderHeader() {
   const nm = ev.associationName.toUpperCase();
   const lg = document.getElementById('headerNameLogin'); if (lg) lg.textContent = nm;
   document.querySelectorAll('.assocNameTxt').forEach(el => el.textContent = nm);
+  document.querySelectorAll('.evInfoTxt').forEach(el => el.textContent = ev.eventDate + ' • ' + ev.address);
 }
 
 // ══════════════════════════════════════════════════════════════
@@ -2478,7 +2479,7 @@ async function saveBackupBeforeReset() {
 function _doReset() {
   saveBackupBeforeReset().finally(() => {
     cancelReset();
-    localStorage.removeItem(LS_KEY); localStorage.removeItem('pbg2026v2'); localStorage.removeItem('pbg2026');
+    localStorage.removeItem(LS_KEY);
     const savedEvent = D.event || defaultEvent(); // conserver les infos événement
     D = {event:savedEvent, config:defaultConfig(), tables:{}, products:{}, sales:[], expenses:[]};
     D.tables = mkTables(D.config); D.products = mkProducts();
