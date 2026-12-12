@@ -27,6 +27,9 @@ header{background:linear-gradient(135deg,#1a1a2e,#16213e,#0f3460);border-bottom:
 header h1{font-size:2rem;color:var(--accent);letter-spacing:3px;text-transform:uppercase;text-shadow:0 0 20px rgba(212,175,55,.5);}
 header p{color:#94a3b8;margin-top:.3rem;font-size:.85rem;}
 nav{display:flex;background:#0f3460;border-bottom:1px solid rgba(212,175,55,.3);overflow-x:auto;}
+/* Barre centrée (les deux cales se réduisent à zéro si les onglets débordent) */
+nav::before,nav::after{content:'';flex:1 0 0;}
+.role-cards>div{flex:0 1 150px;min-width:130px;}
 nav button{padding:.85rem 1.2rem;background:none;border:none;color:#94a3b8;cursor:pointer;font-size:.82rem;white-space:nowrap;transition:all .3s;border-bottom:3px solid transparent;}
 nav button:hover{color:var(--accent);}
 nav button.active{color:var(--accent);border-bottom-color:var(--accent);background:rgba(212,175,55,.1);}
@@ -117,8 +120,8 @@ input:checked+.toggle-slider::before{transform:translateX(20px);}
 .sub-tab{padding:.38rem .85rem;border:1px solid rgba(212,175,55,.3);border-radius:20px;background:none;color:#94a3b8;cursor:pointer;font-size:.76rem;transition:all .2s;}
 .sub-tab.active{background:var(--accent);color:#1a1a2e;border-color:var(--accent);}
 /* Notification */
-.notification{position:fixed;top:16px;right:16px;background:var(--card);border:1px solid var(--accent);border-radius:8px;padding:.85rem 1.3rem;z-index:200;font-size:.8rem;transform:translateX(130%);transition:transform .3s;}
-.notification.show{transform:translateX(0);}
+.notification{position:fixed;top:16px;right:16px;background:var(--card);border:1px solid var(--accent);border-radius:8px;padding:.85rem 1.3rem;z-index:200;font-size:.8rem;transform:translateX(calc(100% + 40px));visibility:hidden;opacity:0;transition:transform .3s,opacity .3s,visibility 0s .3s;}
+.notification.show{transform:translateX(0);visibility:visible;opacity:1;transition:transform .3s,opacity .3s;}
 .search-bar{width:100%;background:rgba(255,255,255,.05);border:1px solid rgba(212,175,55,.3);border-radius:8px;padding:.72rem 1rem;color:var(--text);font-size:.85rem;margin-bottom:.9rem;}
 .search-bar:focus{outline:none;border-color:var(--accent);}
 .chair-icon{font-size:1.3rem;display:block;margin-bottom:.18rem;}
@@ -260,7 +263,7 @@ body.is-authenticated #roleLoginBtns{display:none!important;}
   <button class="nav-tab" data-section="statistiques" onclick="showSection('statistiques')">📈 Statistiques</button>
   <button class="nav-tab" data-section="bilan" onclick="showSection('bilan')">💰 Bilan</button>
   <button class="nav-tab" data-section="journaux" onclick="showSection('journaux')">📋 Journaux</button>
-  <div id="roleLoginBtns" style="display:flex;gap:.28rem;margin-left:auto;align-items:center;padding:.3rem .5rem">
+  <div id="roleLoginBtns" style="display:flex;gap:.28rem;align-items:center;padding:.3rem .5rem">
     <button onclick="showLogin('membre')"     class="role-login-btn" style="--rc:#a78bfa">👤 Membre</button>
     <button onclick="showLogin('vendeur')"    class="role-login-btn" style="--rc:#48bb78">🛒 Vendeur</button>
     <button onclick="showLogin('comptable')"  class="role-login-btn" style="--rc:#63b3ed">📒 Comptable</button>
@@ -291,7 +294,7 @@ body.is-authenticated #roleLoginBtns{display:none!important;}
         <button class="btn btn-ghost" onclick="logout()">Changer de compte</button>
       </div>
     </div>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:1rem;margin-bottom:2rem">
+    <div class="role-cards" style="display:flex;flex-wrap:wrap;justify-content:center;gap:1rem;margin-bottom:2rem">
       <div onclick="showLogin('membre')" style="cursor:pointer;background:rgba(167,139,250,.1);border:1px solid rgba(167,139,250,.3);border-radius:14px;padding:1.4rem .8rem;transition:all .2s" onmouseover="this.style.background='rgba(167,139,250,.2)'" onmouseout="this.style.background='rgba(167,139,250,.1)'">
         <div style="font-size:2rem;margin-bottom:.5rem">👤</div>
         <div style="color:#a78bfa;font-weight:700;font-size:.9rem">Membre</div>
