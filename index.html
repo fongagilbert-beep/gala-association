@@ -511,9 +511,8 @@ body.is-authenticated #roleLoginBtns{display:none!important;}
     <div style="display:flex;flex-wrap:wrap;gap:.55rem;align-items:center">
       <span style="font-size:.85rem">Créer</span>
       <input id="tkBooksN" type="number" min="1" max="50" value="1" style="width:70px;background:rgba(255,255,255,.06);border:1px solid rgba(212,175,55,.3);border-radius:8px;padding:.5rem;color:var(--text);font-size:.85rem">
-      <span style="font-size:.85rem">carnet(s) de 10 billets à</span>
-      <input id="tkBooksPrice" type="number" min="0" step="1" placeholder="auto" title="Laissez vide : le billet prendra le prix de la place de sa table" style="width:90px;background:rgba(255,255,255,.06);border:1px solid rgba(212,175,55,.3);border-radius:8px;padding:.5rem;color:var(--text);font-size:.85rem">
-      <span style="font-size:.85rem">€ le billet</span>
+      <span style="font-size:.85rem">carnet(s) de 10 billets</span>
+      <select id="tkBooksCat" style="padding:.5rem;border-radius:8px;background:#0f3460;border:1px solid rgba(212,175,55,.3);color:#e2e8f0;font-size:.85rem"></select>
       <button class="btn btn-primary" onclick="tkCreateBooks()">➕ Créer</button>
       <span style="flex:1"></span>
       <button class="btn" onclick="tkPrint('all')" style="background:rgba(255,255,255,.08);color:var(--text)">🖨️ Imprimer tous les carnets</button>
@@ -532,11 +531,11 @@ body.is-authenticated #roleLoginBtns{display:none!important;}
       <input id="tkLotFrom" inputmode="numeric" placeholder="1" style="width:70px;background:rgba(255,255,255,.06);border:1px solid rgba(212,175,55,.3);border-radius:8px;padding:.45rem;color:var(--text);font-size:.85rem">
       <span style="font-size:.85rem">au n°</span>
       <input id="tkLotTo" inputmode="numeric" placeholder="10" style="width:70px;background:rgba(255,255,255,.06);border:1px solid rgba(212,175,55,.3);border-radius:8px;padding:.45rem;color:var(--text);font-size:.85rem">
-      <span style="font-size:.85rem">→ table</span>
+      <span style="font-size:.85rem">→ catégorie ou table</span>
       <select id="tkLotTable" style="min-width:200px;padding:.45rem;border-radius:8px;background:#0f3460;border:1px solid rgba(212,175,55,.3);color:#e2e8f0;font-size:.82rem"></select>
       <button class="btn btn-primary" onclick="tkAssignLot()">Placer</button>
     </div>
-    <p style="font-size:.74rem;color:#94a3b8;margin-top:.7rem">💶 Prix du billet automatique : dès qu'un billet est placé à une table, il prend le prix d'une place de cette table (prix de la table ÷ nombre de places, réglés dans Configuration). Un prix saisi dans la case « Prix » d'un carnet le remplace ; videz la case pour revenir au calcul automatique.</p>
+    <p style="font-size:.74rem;color:#94a3b8;margin-top:.7rem">💶 Donnez une <strong>catégorie</strong> à chaque carnet (Or, Argent…) : ses billets prennent le prix d'une place de cette catégorie (prix de la table ÷ nombre de places, réglés dans Configuration). Choisir la table précise est facultatif, sauf pour les fauteuils, qui ont chacun leur prix. Un montant saisi dans la case « Prix » d'un carnet remplace le calcul ; videz la case pour y revenir.</p>
     <p style="font-size:.74rem;color:#94a3b8;margin-top:.4rem">Ouvrez un carnet (▸) pour placer chaque billet à une table et noter le nom de l'invité : il est alors inscrit à la table. Un billet non placé pourra aussi être placé au moment du scan.</p>
   </div>
   <div id="tkBooksList"></div>
@@ -1886,7 +1885,24 @@ const tkList = () => Object.values(D.tickets||{}).filter(t=>t&&t.n).sort((a,b)=>
 const tkTable = tk => (tk && tk.table && D.tables[tk.table]) ? D.tables[tk.table] : null;
 // Prix d'une place = prix de la table ÷ nombre de places ; un prix saisi sur le carnet est prioritaire
 const seatPrice = t => t ? Math.round((Number(t.price)||0) / Math.max(1, Number(t.capacity)||1) * 100) / 100 : 0;
-const tkPrice = tk => (Number(tk.price) > 0) ? Number(tk.price) : seatPrice(tkTable(tk));
+const catSeatPrice = c => { const k=(D.config||{})[c]; return k ? Math.round((Number(k.price)||0)/Math.max(1,Number(k.capacity)||1)*100)/100 : 0; };
+const tkCat = tk => (tkTable(tk)||{}).category || tk.cat || '';
+const tkCatLabel = tk => { const c=tkCat(tk); return c&&CATS[c] ? CATS[c].label : ''; };
+// Ordre d'affichage : tables d'abord, fauteuils ensuite
+const TK_CAT_ORDER = () => Object.keys(CATS).sort((a,b)=>(CATS[a].isFauteuil?1:0)-(CATS[b].isFauteuil?1:0));
+const tkPrice = tk => (Number(tk.price) > 0) ? Number(tk.price) : (tkTable(tk) ? seatPrice(tkTable(tk)) : catSeatPrice(tk.cat));
+// Liste des tables groupée par catégorie, pour les menus déroulants
+function _tkTableOptions(cur, withCats){
+  let h='';
+  if(withCats) h+=`<optgroup label="Catégorie seulement (prix de la place, table choisie plus tard)">`+TK_CAT_ORDER().filter(c=>!CATS[c].isFauteuil).map(c=>`<option value="cat:${c}">${CATS[c].emoji} ${CATS[c].label} — ${eur(catSeatPrice(c))} la place</option>`).join('')+`</optgroup>`;
+  TK_CAT_ORDER().forEach(c=>{
+    const ts=Object.values(D.tables).filter(t=>t.category===c).sort((a,b)=>a.id.localeCompare(b.id,'fr',{numeric:true}));
+    if(!ts.length) return;
+    h+=`<optgroup label="${CATS[c].emoji} ${CATS[c].label}${CATS[c].isFauteuil?' (fauteuils)':''}">`+ts.map(t=>{ const full=t.guests.length>=t.capacity&&t.id!==cur;
+      return `<option value="${t.id}" ${t.id===cur?'selected':''} ${full?'disabled':''}>${tblNameH(t)} — ${t.guests.length}/${t.capacity}${CATS[c].isFauteuil?' — '+eur(seatPrice(t)):''}</option>`; }).join('')+`</optgroup>`;
+  });
+  return h;
+}
 const tkPriceTxt = tk => { const v = tkPrice(tk); return v ? (Number.isInteger(v) ? eur(v) : v.toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2}) + ' €') : ''; };
 const tkPayload = tk => `GALA|${ASSOCIATION_KEY}|${tkNum(tk.n)}|${tk.code}`;
 const _tkWho = () => (FIREBASE_READY && fbAuth.currentUser) ? fbAuth.currentUser.email : 'local';
@@ -1915,7 +1931,7 @@ function _tkPlace(tk, tableId, name){
   tk.guest=name||''; tk.table=''; tk.added=false; tk.guestKey='';
   const t=D.tables[tableId]; if(!t) return true;
   const g=name||('Billet n°'+tkNum(tk.n));
-  tk.table=tableId; tk.guestKey=g;
+  tk.table=tableId; tk.guestKey=g; tk.cat=t.category;
   if(t.guests.includes(g)) return true;                 // invité déjà inscrit à cette table
   if(t.guests.length>=t.capacity){ tk.table=''; tk.guestKey=''; return false; }
   t.arrived=arrivedList(t); t.guests.push(g); t.arrived.push(false); tk.added=true;
@@ -1933,15 +1949,15 @@ function tkCreateBooks(){
   if(!canWrite('gestion')){ notify('🔒 Accès insuffisant','err'); return; }
   const k=parseInt(document.getElementById('tkBooksN').value,10);
   if(!(k>=1&&k<=50)){ notify('Entre 1 et 50 carnets à la fois','err'); return; }
-  const price=Math.max(0,Number(document.getElementById('tkBooksPrice').value)||0);
+  const cat=document.getElementById('tkBooksCat').value||'', price=0;
   if(!D.tickets) D.tickets={};
   const max=tkList().reduce((m,t)=>Math.max(m,t.n),0);
   const start=Math.ceil(max/TK_PER_BOOK)*TK_PER_BOOK;   // un carnet commence toujours à 1, 11, 21…
   for(let i=1;i<=k*TK_PER_BOOK;i++){
     const n=start+i;
-    D.tickets[tkId(n)]={n, book:Math.ceil(n/TK_PER_BOOK), code:_tkSecret(), price, table:'', guest:'', guestKey:'', added:false, holder:'', scanned:0, scannedBy:''};
+    D.tickets[tkId(n)]={n, book:Math.ceil(n/TK_PER_BOOK), code:_tkSecret(), price, cat, table:'', guest:'', guestKey:'', added:false, holder:'', scanned:0, scannedBy:''};
   }
-  logAction('Billets',`${k} carnet(s) créé(s) : billets ${tkNum(start+1)} à ${tkNum(start+k*TK_PER_BOOK)}${price?' à '+eur(price):''}`,'add');
+  logAction('Billets',`${k} carnet(s) créé(s) : billets ${tkNum(start+1)} à ${tkNum(start+k*TK_PER_BOOK)}${cat?' — '+CATS[cat].label:''}`,'add');
   save(); renderBillets();
   notify(`✅ ${k} carnet(s) créé(s) : n° ${tkNum(start+1)} à ${tkNum(start+k*TK_PER_BOOK)}`);
 }
@@ -1952,6 +1968,16 @@ function tkDeleteBook(b){
   if(!confirm(`Supprimer le carnet n°${b} (billets ${tkNum(tks[0].n)} à ${tkNum(tks[tks.length-1].n)}) ? Les billets imprimés ne seront plus valables.`)) return;
   tks.forEach(tk=>{ _tkUnplace(tk); delete D.tickets[tkId(tk.n)]; });
   logAction('Billets',`Carnet n°${b} supprimé`,'remove'); save(); renderBillets();
+}
+function tkSetCat(b){
+  if(!canWrite('gestion')){ notify('🔒 Accès insuffisant','err'); renderBillets(); return; }
+  const c=document.getElementById('tkC_'+b).value;
+  const list=tkList().filter(t=>t.book===b);
+  const clash=list.filter(tk=>tkTable(tk)&&tkTable(tk).category!==c);
+  if(clash.length && !confirm(`${clash.length} billet(s) de ce carnet sont placés à une table d'une autre catégorie. Ils seront retirés de ces tables. Continuer ?`)){ renderBillets(); return; }
+  list.forEach(tk=>{ if(tkTable(tk)&&tkTable(tk).category!==c){ const sc=tk.scanned; if(sc) _tkSetArrived(tk,false); _tkUnplace(tk); } tk.cat=c; });
+  logAction('Billets',`Carnet n°${b} : catégorie ${c?CATS[c].label:'(aucune)'}`,'edit'); save(); renderBillets();
+  notify(c?`✅ Carnet n°${b} : ${CATS[c].label}, ${eur(catSeatPrice(c))} le billet`:'Catégorie retirée');
 }
 function tkSetPrice(b){
   if(!canWrite('gestion')){ notify('🔒 Accès insuffisant','err'); renderBillets(); return; }
@@ -2013,15 +2039,23 @@ function tkAssignLot(){
   if(!(b>0)) b=a; if(b<a) [a,b]=[b,a];
   const tid=document.getElementById('tkLotTable').value, t=D.tables[tid];
   const tks=tkList().filter(tk=>tk.n>=a&&tk.n<=b);
+  if(tid.startsWith('cat:')){
+    const c=tid.slice(4); if(!CATS[c]) return;
+    if(!tks.length){ notify(`Aucun billet entre ${tkNum(a)} et ${tkNum(b)}`,'err'); return; }
+    tks.forEach(tk=>{ if(tkTable(tk)&&tkTable(tk).category!==c){ if(tk.scanned) _tkSetArrived(tk,false); _tkUnplace(tk); } tk.cat=c; });
+    logAction('Billets',`Lot ${tkNum(a)}–${tkNum(b)} → catégorie ${CATS[c].label} (${tks.length} billet(s))`,'edit');
+    save(); renderBillets();
+    notify(`✅ ${tks.length} billet(s) en ${CATS[c].label} : ${eur(catSeatPrice(c))} le billet`); return;
+  }
   if(!tks.length){ notify(`Aucun billet entre ${tkNum(a)} et ${tkNum(b)}`,'err'); return; }
   if(tks.length<b-a+1 && !confirm(`Seuls ${tks.length} billets existent entre ${tkNum(a)} et ${tkNum(b)}. Continuer ?`)) return;
   if(t){
     const moving=tks.filter(tk=>tk.table!==tid), free=t.capacity-t.guests.length;
     if(moving.length>free){ notify(`${tblName(t)} n'a que ${free} place(s) libre(s) pour ${moving.length} billet(s)`,'err'); return; }
     if(!confirm(`Placer les billets ${tkNum(a)} à ${tkNum(b)} (${tks.length}) à la table ${tblName(t)} ?`)) return;
-  } else if(!confirm(`Retirer les billets ${tkNum(a)} à ${tkNum(b)} de leur table ?`)) return;
+  } else if(!confirm(`Retirer les billets ${tkNum(a)} à ${tkNum(b)} de leur table et de leur catégorie ?`)) return;
   let n=0;
-  tks.forEach(tk=>{ if(tk.table===tid) return; _tkUnplace(tk); if(_tkPlace(tk,tid,tk.guest)){ if(tk.scanned) _tkSetArrived(tk,true); n++; } });
+  tks.forEach(tk=>{ if(!t){ _tkUnplace(tk); tk.cat=''; n++; return; } if(tk.table===tid) return; _tkUnplace(tk); if(_tkPlace(tk,tid,tk.guest)){ if(tk.scanned) _tkSetArrived(tk,true); n++; } });
   logAction('Billets',`Lot ${tkNum(a)}–${tkNum(b)} → ${t?tblName(t):'non placés'} (${n} billet(s))`,'edit');
   save(); renderBillets();
   notify(t?`✅ ${n} billet(s) placé(s) à ${tblName(t)}`:`✅ ${n} billet(s) retiré(s) de leur table`);
@@ -2046,19 +2080,19 @@ function renderBillets(){
   const sp=(D.ticketDesign||{}).sponsorImg, pv=document.getElementById('tkSponsorPrev');
   if(pv){ pv.innerHTML=sp?`<img src="${sp}" alt="Sponsor" style="height:42px;max-width:180px;object-fit:contain;background:#fff;border-radius:4px;padding:2px;vertical-align:middle">`:'Aucune image';
     document.getElementById('tkSponsorDel').style.display=sp?'':'none'; }
+  const catSel=document.getElementById('tkBooksCat');
+  if(catSel){ const keep=catSel.value; catSel.innerHTML='<option value="">sans catégorie</option>'+TK_CAT_ORDER().map(c=>`<option value="${c}">${CATS[c].emoji} ${CATS[c].label} — ${eur(catSeatPrice(c))}${CATS[c].isFauteuil?' le fauteuil':' la place'}</option>`).join(''); if(keep) catSel.value=keep; }
   const lotSel=document.getElementById('tkLotTable');
-  if(lotSel){ const keep=lotSel.value, co=Object.keys(CATS);
-    lotSel.innerHTML='<option value="">— retirer de leur table —</option>'+Object.values(D.tables).sort((a,b)=>co.indexOf(a.category)-co.indexOf(b.category)||a.id.localeCompare(b.id,'fr',{numeric:true}))
-      .map(t=>`<option value="${t.id}">${CATS[t.category].emoji} ${tblNameH(t)} — ${t.capacity-t.guests.length} place(s) libre(s) — ${eur(seatPrice(t))} la place</option>`).join('');
-    if([...lotSel.options].some(o=>o.value===keep)) lotSel.value=keep; }
+  if(lotSel){ const keep=lotSel.value;
+    lotSel.innerHTML=_tkTableOptions('',true)+'<optgroup label="Autre"><option value="">— retirer de leur table et de leur catégorie —</option></optgroup>';
+    if(keep && [...lotSel.options].some(o=>o.value===keep)) lotSel.value=keep; else lotSel.selectedIndex=0; }
   if(!tks.length){ box.innerHTML='<div class="card"><p style="color:#94a3b8;font-size:.85rem;text-align:center">Aucun carnet pour l\'instant. Créez-en ci-dessus.</p></div>'; return; }
   const catOrd=Object.keys(CATS), tabs=Object.values(D.tables).sort((a,b)=>catOrd.indexOf(a.category)-catOrd.indexOf(b.category)||a.id.localeCompare(b.id,'fr',{numeric:true}));
   const books={}; tks.forEach(t=>(books[t.book]=books[t.book]||[]).push(t));
   box.innerHTML=Object.entries(books).map(([b,list])=>{
     b=Number(b); const nP=list.filter(t=>tkTable(t)).length, nS=list.filter(t=>t.scanned).length, holder=list[0].holder||'';
     const rows=list.map(tk=>{ const id=tkId(tk.n), cur=tk.table;
-      const opts=`<option value="">— non placé —</option>`+tabs.map(t=>{ const full=t.guests.length>=t.capacity&&t.id!==cur;
-        return `<option value="${t.id}" ${t.id===cur?'selected':''} ${full?'disabled':''}>${CATS[t.category].emoji} ${tblNameH(t)} (${t.guests.length}/${t.capacity})</option>`; }).join('');
+      const opts=`<option value="">${tk.cat&&CATS[tk.cat]?'— table au choix ('+CATS[tk.cat].label+') —':'— non placé —'}</option>`+_tkTableOptions(cur,false);
       return `<tr>
         <td style="font-weight:700;color:var(--accent);white-space:nowrap">${tkNum(tk.n)}</td>
         <td><select id="tkT_${id}" onchange="tkAssign('${id}')" style="width:100%;min-width:160px;padding:.35rem;border-radius:6px;background:#0f3460;border:1px solid rgba(212,175,55,.3);color:#e2e8f0;font-size:.78rem">${opts}</select></td>
@@ -2072,6 +2106,8 @@ function renderBillets(){
         <button onclick="_tkOpenBooks.${open?'delete':'add'}(${b});renderBillets()" style="background:none;border:none;color:var(--accent);font-weight:700;font-size:1rem;cursor:pointer">${open?'▾':'▸'} 📒 Carnet n°${b}</button>
         <span style="font-size:.78rem;color:#94a3b8">billets ${tkNum(list[0].n)} à ${tkNum(list[list.length-1].n)} · ${nP}/${list.length} placés · ${nS} scannés</span>
         <span style="flex:1"></span>
+        <select id="tkC_${b}" onchange="tkSetCat(${b})" title="Catégorie du carnet : fixe le prix des billets" style="padding:.35rem;border-radius:6px;background:#0f3460;border:1px solid rgba(212,175,55,.3);color:#e2e8f0;font-size:.8rem">
+          <option value="">Catégorie…</option>${TK_CAT_ORDER().map(c=>`<option value="${c}" ${list.every(t=>tkCat(t)===c)?'selected':''}>${CATS[c].emoji} ${CATS[c].label}</option>`).join('')}</select>
         <label style="font-size:.78rem;color:#94a3b8;white-space:nowrap">Prix <input id="tkP_${b}" type="number" min="0" step="1" value="${Number(list[0].price)>0?list[0].price:''}" placeholder="auto" title="Vide = prix de la place de la table du billet" onchange="tkSetPrice(${b})" style="width:75px;padding:.35rem .4rem;border-radius:6px;background:rgba(255,255,255,.06);border:1px solid rgba(212,175,55,.3);color:#e2e8f0;font-size:.8rem"> €</label>
         <input id="tkH_${b}" value="${esc(holder)}" placeholder="Confié à…" onchange="tkSetHolder(${b})" style="width:170px;padding:.35rem .5rem;border-radius:6px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.15);color:#e2e8f0;font-size:.78rem">
         <button class="btn btn-ghost btn-sm" onclick="tkLotPrefill(${list[0].n},${list[list.length-1].n})" title="Placer tout ce carnet à une même table">📍 Tout le carnet</button>
@@ -2099,13 +2135,13 @@ async function tkPrint(book){
       return `<div class="tk">
         <div class="st"><div class="sn">N° ${tkNum(tk.n)}</div>
           <div class="sl">Nom : <span>${esc(tk.guest||'')}</span></div>
-          <div class="sl">Table : <span>${t?esc(tblName(t)):''}</span></div>
+          <div class="sl">Table : <span>${t?esc(tblName(t)):(tkCatLabel(tk)?esc(tkCatLabel(tk)):'')}</span></div>
           <div class="sl">Payé : ☐${tkPrice(tk)?` <span>${esc(tkPriceTxt(tk))}</span>`:''}</div></div>
         <div class="bi"><div class="bt">
           <div class="an">${esc(ev.associationName)}</div>
           <div class="ei">Soirée de Gala · ${esc(ev.eventDate)} · ${esc(ev.address)}</div>
           <div class="bn">BILLET N° ${tkNum(tk.n)}${tkPrice(tk)?`<span class="pr">${esc(tkPriceTxt(tk))}</span>`:''}</div>
-          <div class="ei">Entrée : 1 personne${t?' · Table '+esc(tblName(t)):''}${tk.guest?' · '+esc(tk.guest):''}</div>
+          <div class="ei">Entrée : 1 personne${t?' · Table '+esc(tblName(t)):(tkCatLabel(tk)?' · Catégorie '+esc(tkCatLabel(tk)):'')}${tk.guest?' · '+esc(tk.guest):''}</div>
           <div class="nt">Présentez ce billet à l'entrée. Valable pour un seul passage.</div></div>
           ${spImg?`<div class="sp"><img src="${spImg}" alt="Sponsor"></div>`:''}
           <div class="qr">${svg(tk)}<div class="cd">${tk.code}</div></div></div>
@@ -2124,10 +2160,10 @@ async function tkPrint(book){
     .sn{font-weight:700;font-size:11pt}.sl{border-bottom:1px dotted #999;white-space:nowrap;overflow:hidden}.sl span{font-weight:700}
     .bi{flex:1;display:flex;align-items:center;padding:1.5mm 3mm;background:linear-gradient(90deg,#fff 0,#fdf8e8 100%)}
     .bt{flex:1;min-width:0}.an{font-size:13pt;font-weight:700;letter-spacing:1px;color:#8a6d1a;text-transform:uppercase}
-    .ei{font-size:8.5pt;color:#333;margin-top:.6mm}.bn{font-size:15pt;font-weight:700;margin-top:1mm;letter-spacing:1px}
-    .nt{font-size:7pt;color:#777;margin-top:.8mm}.pr{margin-left:14mm;color:#8a6d1a;white-space:nowrap}
-    .sp{width:44mm;height:21mm;margin:0 3mm;display:flex;align-items:center;justify-content:center}.sp img{max-width:100%;max-height:100%;object-fit:contain}
-    .qr{width:23mm;text-align:center;background:#fff;padding:0 1mm}.qr svg{width:21mm;height:21mm;display:block;margin:0 auto}.cd{font-size:6.5pt;letter-spacing:1px;color:#555;font-family:monospace}
+    .ei{font-size:8.5pt;color:#333;margin-top:.6mm}.bn{font-size:14pt;font-weight:700;margin-top:1mm;letter-spacing:.5px;white-space:nowrap}
+    .nt{font-size:7pt;color:#777;margin-top:.8mm}.pr{margin-left:8mm;color:#8a6d1a;white-space:nowrap}
+    .sp{width:38mm;flex:none;height:21mm;margin:0 2mm;display:flex;align-items:center;justify-content:center}.sp img{max-width:100%;max-height:100%;object-fit:contain}
+    .qr{width:23mm;flex:none;text-align:center;background:#fff;padding:0 1mm}.qr svg{width:21mm;height:21mm;display:block;margin:0 auto}.cd{font-size:6.5pt;letter-spacing:1px;color:#555;font-family:monospace}
     @media print{.bar{display:none}.bi{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
   </style></head><body><div class="bar"><button onclick="print()">🖨️ Imprimer</button> &nbsp; Format A4 · un carnet de 10 billets par page · découper le long des pointillés</div>${pages}</body></html>`);
   w.document.close();
@@ -2138,11 +2174,11 @@ async function tkPrint(book){
 function tkExportPrinter(){
   const tks=tkList(); if(!tks.length){ notify('Créez d\'abord des carnets','err'); return; }
   const ev=D.event||defaultEvent();
-  const rows=[['Numéro','Carnet','Contenu du QR code (à encoder tel quel)','Code de contrôle (à imprimer sous le QR)','Prix du billet (€)','Table','Invité','Association','Date','Lieu']];
-  tks.forEach(tk=>{ const t=tkTable(tk); rows.push([tkNum(tk.n),tk.book,tkPayload(tk),tk.code,tkPrice(tk)||'',t?tblName(t):'',tk.guest||'',ev.associationName,ev.eventDate,ev.address]); });
+  const rows=[['Numéro','Carnet','Contenu du QR code (à encoder tel quel)','Code de contrôle (à imprimer sous le QR)','Prix du billet (€)','Catégorie','Table','Invité','Association','Date','Lieu']];
+  tks.forEach(tk=>{ const t=tkTable(tk); rows.push([tkNum(tk.n),tk.book,tkPayload(tk),tk.code,tkPrice(tk)||'',tkCatLabel(tk),t?tblName(t):'',tk.guest||'',ev.associationName,ev.eventDate,ev.address]); });
   const info=[['Consignes pour l\'imprimeur'],[],
     ['1. Encoder dans chaque QR code le texte de la colonne « Contenu du QR code », exactement, sans rien ajouter (pas d\'adresse web).'],
-    ['2. Imprimer sous chaque QR code le « Code de contrôle » et, en gros, le numéro du billet ; imprimer aussi le « Prix du billet », la « Table » et l\'« Invité » quand ils sont renseignés.'],
+    ['2. Imprimer sous chaque QR code le « Code de contrôle » et, en gros, le numéro du billet ; imprimer aussi le « Prix du billet », la « Catégorie », la « Table » et l\'« Invité » quand ils sont renseignés.'],
     ['3. QR code d\'au moins 2 cm de côté, en noir sur fond blanc, avec une marge blanche autour.'],
     ['4. Carnets de 10 billets numérotés dans l\'ordre, souche numérotée à conserver.'],
     ['5. Ne pas générer d\'autres QR codes : seuls ceux de ce fichier sont reconnus à l\'entrée.'],
@@ -2150,7 +2186,7 @@ function tkExportPrinter(){
   const _d=new Date(), stamp=`${_d.getFullYear()}-${String(_d.getMonth()+1).padStart(2,'0')}-${String(_d.getDate()).padStart(2,'0')}`;
   _loadXlsx().then(X=>{
     const wb=X.utils.book_new();
-    const ws=X.utils.aoa_to_sheet(rows); ws['!cols']=[{wch:9},{wch:8},{wch:38},{wch:22},{wch:14},{wch:18},{wch:20},{wch:24},{wch:16},{wch:24}];
+    const ws=X.utils.aoa_to_sheet(rows); ws['!cols']=[{wch:9},{wch:8},{wch:38},{wch:22},{wch:14},{wch:12},{wch:18},{wch:20},{wch:24},{wch:16},{wch:24}];
     X.utils.book_append_sheet(wb,ws,'Billets');
     const wi=X.utils.aoa_to_sheet(info); wi['!cols']=[{wch:110},{wch:8}]; X.utils.book_append_sheet(wb,wi,'Consignes');
     X.writeFile(wb,`billets-imprimeur-${ASSOCIATION_KEY}-${stamp}.xlsx`);
@@ -2184,7 +2220,7 @@ async function tkCheckIn(txt, placeTableId){
     logAction('Billets',`Billet ${tkNum(tk.n)} placé à l'entrée → ${tblName(tkTable(tk))}`,'edit');
     save();   // enregistrer le placement AVANT la validation du passage
   }
-  if(!tkTable(tk)) return {status:'unplaced', title:`Billet n° ${tkNum(tk.n)} valable, mais non placé`, msg:'Choisissez sa table pour le marquer arrivé.', tk, manual:!p.viaQR};
+  if(!tkTable(tk)) return {status:'unplaced', title:`Billet n° ${tkNum(tk.n)} valable${tk.cat&&CATS[tk.cat]?' — '+CATS[tk.cat].label:''}`, msg:tk.cat&&CATS[tk.cat]?`Choisissez une table ${CATS[tk.cat].label} pour l'installer et le marquer arrivé.`:'Choisissez sa table pour le marquer arrivé.', tk, manual:!p.viaQR};
   // Réservation atomique du passage : deux téléphones ne peuvent pas valider le même billet
   const ts=Date.now(), who=_tkWho();
   if(FIREBASE_READY && fbAuth.currentUser){
@@ -2214,8 +2250,8 @@ function _tkResultHTML(res, ctx){
       <div style="font-size:.85rem;margin-top:.3rem">${due>0?`<span style="color:#ed8936;font-weight:700">⚠️ Reste dû sur la table : ${eur(due)}</span> <button onclick="${ctx==='modal'?'closeScanner();':''}openModal('${t.id}')" style="margin-left:.3rem;padding:.3rem .6rem;border-radius:16px;border:1px solid rgba(237,137,54,.6);background:rgba(237,137,54,.12);color:#ed8936;cursor:pointer">💶 Encaisser</button>`:'<span style="color:#48bb78">Table réglée</span>'}</div>`; }
   if(res.manual&&tk&&res.status!=='bad') body+=`<div style="font-size:.8rem;margin-top:.45rem;color:#e2e8f0">Saisie manuelle : vérifiez que le code imprimé sous le QR est bien <strong style="font-family:monospace;letter-spacing:1px;color:var(--accent)">${tk.code}</strong></div>`;
   if(res.status==='unplaced'&&tk){
-    const free=Object.values(D.tables).filter(x=>x.guests.length<x.capacity), catOrd=Object.keys(CATS);
-    free.sort((a,b)=>catOrd.indexOf(a.category)-catOrd.indexOf(b.category)||a.id.localeCompare(b.id,'fr',{numeric:true}));
+    const free=Object.values(D.tables).filter(x=>x.guests.length<x.capacity), catOrd=Object.keys(CATS), mine=tk.cat||'';
+    free.sort((a,b)=>(b.category===mine)-(a.category===mine)||catOrd.indexOf(a.category)-catOrd.indexOf(b.category)||a.id.localeCompare(b.id,'fr',{numeric:true}));
     body+=`<div style="display:flex;flex-wrap:wrap;gap:.45rem;margin-top:.6rem">
       <select id="tkPlace_${ctx}" style="flex:1;min-width:200px;padding:.45rem;border-radius:6px;background:#0f3460;border:1px solid rgba(212,175,55,.35);color:#e2e8f0;font-size:.85rem">
         ${free.map(x=>`<option value="${x.id}">${CATS[x.category].emoji} ${tblNameH(x)} — ${x.capacity-x.guests.length} place(s)</option>`).join('')}</select>
@@ -3044,8 +3080,8 @@ function _excelSheets(){
   const recP=ts.reduce((s,t)=>s+paidAmt(t),0), recV=prodRev(), depN=D.expenses.filter(e=>!e.corrected).reduce((s,e)=>s+e.amount,0);
   const ev=D.event||defaultEvent();
   const bil=[['Soirée',ev.associationName],['Date',ev.eventDate],['Lieu',ev.address],[],['Recettes des places (€)',recP],['Recettes produits (€)',recV],['Dépenses (€)',depN],['Résultat net (€)',recP+recV-depN],[],['CA potentiel places (€)',ts.reduce((s,t)=>s+t.price,0)],['Reste à encaisser (€)',ts.reduce((s,t)=>s+dueAmt(t),0)],['Invités inscrits',inv.length-1],['Invités arrivés',inv.filter(r=>r[3]==='Oui').length]];
-  const bil2=[['N° billet','Carnet','Prix (€)','Confié à','Table','Invité','Entrée','Heure','Contrôlé par']];
-  tkList().forEach(tk=>{const t=tkTable(tk); bil2.push([tkNum(tk.n),tk.book,tkPrice(tk)||0,tk.holder||'',t?tblName(t):'',tk.guestKey||tk.guest||'',tk.scanned?'Oui':'Non',tk.scanned?new Date(tk.scanned).toLocaleString('fr-FR'):'',tk.scannedBy?(userName(tk.scannedBy.replace(/\./g,'_'))||tk.scannedBy):'']);});
+  const bil2=[['N° billet','Carnet','Prix (€)','Catégorie','Confié à','Table','Invité','Entrée','Heure','Contrôlé par']];
+  tkList().forEach(tk=>{const t=tkTable(tk); bil2.push([tkNum(tk.n),tk.book,tkPrice(tk)||0,tkCatLabel(tk),tk.holder||'',t?tblName(t):'',tk.guestKey||tk.guest||'',tk.scanned?'Oui':'Non',tk.scanned?new Date(tk.scanned).toLocaleString('fr-FR'):'',tk.scannedBy?(userName(tk.scannedBy.replace(/\./g,'_'))||tk.scannedBy):'']);});
   const out=[['Bilan',bil],['Invités',inv],['Tables',tab],['Paiements',pay],['Produits',prod],['Dépenses',dep]];
   if(bil2.length>1) out.push(['Billets',bil2]);
   return out;
