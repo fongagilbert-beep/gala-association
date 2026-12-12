@@ -242,7 +242,7 @@ body.is-authenticated #roleLoginBtns{display:none!important;}
 
 <header>
   <div style="font-size:.62rem;letter-spacing:3px;color:#94a3b8;margin-bottom:.3rem">ASSOCIATION</div>
-  <h1 id="headerName">💃🕺 GALA ASSOCIATION 💃🕺</h1>
+  <h1 id="headerName" onclick="goWelcome()" style="cursor:pointer" title="Revenir à l'écran d'accueil">💃🕺 GALA ASSOCIATION 💃🕺</h1>
   <p id="headerInfo">Soirée de Gala</p>
   <p style="font-size:.6rem;color:#4a5568;margin-top:.4rem;letter-spacing:.5px">
     Développé par <strong style="color:#64748b">G. FONGA</strong> &bull;
@@ -250,11 +250,12 @@ body.is-authenticated #roleLoginBtns{display:none!important;}
   </p>
 </header>
 <nav>
+  <button class="nav-tab" data-section="welcome" onclick="goWelcome()" title="Revenir à l'écran d'accueil">🏠 Accueil</button>
   <button class="nav-tab" data-section="dashboard" onclick="showSection('dashboard')">📊 Tableau de bord</button>
   <button class="nav-tab" data-section="config" onclick="showSection('config')">⚙️ Configuration</button>
   <button class="nav-tab" data-section="plan" onclick="showSection('plan')">🗺️ Plan de salle</button>
   <button class="nav-tab" data-section="gestion" onclick="showSection('gestion')">👥 Gestion tables</button>
-  <button class="nav-tab" data-section="accueil" onclick="showSection('accueil')">🚪 Accueil</button>
+  <button class="nav-tab" data-section="accueil" onclick="showSection('accueil')">🚪 Arrivées</button>
   <button class="nav-tab" data-section="produits" onclick="showSection('produits')">🥂 Ventes</button>
   <button class="nav-tab" data-section="statistiques" onclick="showSection('statistiques')">📈 Statistiques</button>
   <button class="nav-tab" data-section="bilan" onclick="showSection('bilan')">💰 Bilan</button>
@@ -479,7 +480,7 @@ body.is-authenticated #roleLoginBtns{display:none!important;}
 <div id="accueil" class="section">
   <div class="stats-grid" id="accueilStats"></div>
   <div class="card">
-    <h2>🚪 Accueil des invités</h2>
+    <h2>🚪 Arrivées des invités</h2>
     <input type="text" class="search-bar" id="accueilSearch" placeholder="🔍 Nom de l'invité ou de la table…" oninput="renderAccueil()">
     <div class="sub-tabs" id="accueilTabs">
       <button class="sub-tab active" onclick="accueilFilter='attendus';document.querySelectorAll('#accueilTabs .sub-tab').forEach(b=>b.classList.remove('active'));this.classList.add('active');renderAccueil()">Attendus</button>
@@ -1126,6 +1127,7 @@ function updateNavTabs() {
   const role = currentRole;
   // Visibilité des tabs par rôle
   const tabRoles = {
+    'welcome':      ['membre','vendeur','comptable','responsable','superadmin'],
     'dashboard':    ['membre','vendeur','comptable','responsable','superadmin'],
     'config':       ['responsable','superadmin'],
     'plan':         ['vendeur','comptable','responsable','superadmin'],
@@ -1779,7 +1781,7 @@ function accueilTableArrival(id){
   if(name===null) return;
   const nm=name.trim()||`${tblName(t)} — invité ${t.guests.length+1}`;
   t.arrived=arrivedList(t); t.guests.push(nm); t.arrived.push(true);
-  logAction('Accueil',`Arrivée : ${nm} (${tblName(t)})`,'add');
+  logAction('Arrivées',`Arrivée : ${nm} (${tblName(t)})`,'add');
   save(); renderAccueil(); renderDashboard();
   notify(`✅ ${nm} marqué arrivé`);
 }
@@ -1790,7 +1792,7 @@ function accueilWalkIn(){
   if(!name||!t){ notify('Choisissez une table','err'); return; }
   if(t.guests.length>=t.capacity){ notify('Table complète','err'); return; }
   t.arrived=arrivedList(t); t.guests.push(name); t.arrived.push(true);
-  logAction('Accueil',`Invité inscrit sur place et arrivé : ${name} (${tblName(t)})`,'add');
+  logAction('Arrivées',`Invité inscrit sur place et arrivé : ${name} (${tblName(t)})`,'add');
   save();
   accueilFilter='tous'; document.querySelectorAll('#accueilTabs .sub-tab').forEach((b,i)=>b.classList.toggle('active',i===2));
   renderAccueil(); renderDashboard();
@@ -1800,7 +1802,7 @@ function toggleArrived(id,i){
   if(!canWrite('gestion')){ notify('🔒 Accès insuffisant','err'); return; }
   const t=D.tables[id]; if(!t||i>=t.guests.length) return;
   const arr=arrivedList(t); arr[i]=!arr[i]; t.arrived=arr;
-  logAction('Accueil',`${arr[i]?'Arrivée':'Arrivée annulée'} : ${t.guests[i]} (${tblName(t)})`,arr[i]?'add':'remove');
+  logAction('Arrivées',`${arr[i]?'Arrivée':'Arrivée annulée'} : ${t.guests[i]} (${tblName(t)})`,arr[i]?'add':'remove');
   save();
   if(document.getElementById('accueil').classList.contains('active')) renderAccueil();
   if(currentTable===id) renderGuests(t);
@@ -2800,6 +2802,24 @@ function setAdminMode(on) {
 
 // ── Système de rôles ──
 let _welcomeOnBoot = true;   // à l'ouverture : rester sur l'accueil
+function showWelcome(role) {
+  const ws = document.getElementById('welcomeSession'), wh = document.getElementById('welcomeHint');
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(b => b.classList.remove('active'));
+  const w = document.getElementById('welcome'); if (w) w.classList.add('active');
+  document.querySelectorAll('.nav-tab[data-section="welcome"]').forEach(b => b.classList.add('active'));
+  if (role && ROLES[role]) {
+    const em = (FIREBASE_READY && fbAuth.currentUser) ? fbAuth.currentUser.email : 'mode local';
+    document.getElementById('welcomeSessionWho').textContent = em + ' — ' + ROLES[role].emoji + ' ' + ROLES[role].label;
+    if (ws) ws.style.display = 'block';
+    if (wh) wh.textContent = 'Choisissez votre rôle, ou continuez avec la session ouverte';
+  } else {
+    if (ws) ws.style.display = 'none';
+    if (wh) wh.textContent = "Connectez-vous avec votre rôle pour accéder à l'application";
+  }
+  window.scrollTo(0, 0);
+}
+function goWelcome() { showWelcome(currentRole); }
 function enterApp() {
   const ws = document.getElementById('welcomeSession'); if (ws) ws.style.display = 'none';
   showSection('dashboard');
@@ -2835,20 +2855,7 @@ function setRole(role) {
   // Navigation selon rôle
   const ws = document.getElementById('welcomeSession'), wh = document.getElementById('welcomeHint');
   if (!role || _welcomeOnBoot) {
-    // Écran d'accueil (toujours affiché à l'ouverture, même déjà connecté)
-    document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
-    document.querySelectorAll('.nav-tab').forEach(b => b.classList.remove('active'));
-    const w = document.getElementById('welcome');
-    if (w) w.classList.add('active');
-    if (role && ROLES[role]) {
-      const em = (FIREBASE_READY && fbAuth.currentUser) ? fbAuth.currentUser.email : 'mode local';
-      document.getElementById('welcomeSessionWho').textContent = em + ' — ' + ROLES[role].emoji + ' ' + ROLES[role].label;
-      if (ws) ws.style.display = 'block';
-      if (wh) wh.textContent = 'Choisissez votre rôle, ou continuez avec la session ouverte';
-    } else {
-      if (ws) ws.style.display = 'none';
-      if (wh) wh.textContent = "Connectez-vous avec votre rôle pour accéder à l'application";
-    }
+    showWelcome(role);
     _welcomeOnBoot = false;
   } else {
     // Connexion faite depuis l'accueil → tableau de bord
