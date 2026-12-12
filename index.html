@@ -299,7 +299,7 @@ body.is-authenticated #roleLoginBtns{display:none!important;}
       <div onclick="showLogin('membre')" style="cursor:pointer;background:rgba(167,139,250,.1);border:1px solid rgba(167,139,250,.3);border-radius:14px;padding:1.4rem .8rem;transition:all .2s" onmouseover="this.style.background='rgba(167,139,250,.2)'" onmouseout="this.style.background='rgba(167,139,250,.1)'">
         <div style="font-size:2rem;margin-bottom:.5rem">👤</div>
         <div style="color:#a78bfa;font-weight:700;font-size:.9rem">Membre</div>
-        <div style="color:#94a3b8;font-size:.72rem;margin-top:.3rem">Tableau de bord</div>
+        <div style="color:#94a3b8;font-size:.72rem;margin-top:.3rem">Tableau de bord + scan des billets</div>
       </div>
       <div onclick="showLogin('vendeur')" style="cursor:pointer;background:rgba(72,187,120,.1);border:1px solid rgba(72,187,120,.3);border-radius:14px;padding:1.4rem .8rem;transition:all .2s" onmouseover="this.style.background='rgba(72,187,120,.2)'" onmouseout="this.style.background='rgba(72,187,120,.1)'">
         <div style="font-size:2rem;margin-bottom:.5rem">🛒</div>
@@ -1187,9 +1187,9 @@ function showLogin(role) {
 // ══════════════════════════════════════════════════════════════
 const SECS = ['dashboard','config','plan','gestion','accueil','produits','statistiques','bilan','journaux'];
 function showSection(id) {
-  // Garde-fou rôle membre : tableau de bord uniquement
-  if (currentRole === 'membre' && id !== 'dashboard') {
-    notify('⚠️ Votre rôle Membre donne accès au tableau de bord uniquement.', 'err');
+  // Garde-fou rôle membre : tableau de bord et contrôle des billets (Arrivées) uniquement
+  if (currentRole === 'membre' && !['dashboard','accueil','welcome'].includes(id)) {
+    notify('⚠️ Votre rôle Membre donne accès au tableau de bord et aux Arrivées uniquement.', 'err');
     return;
   }
   document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
@@ -1210,7 +1210,7 @@ function updateNavTabs() {
     'produits':     ['vendeur','responsable','superadmin'],
     'statistiques': ['vendeur','comptable','responsable','superadmin'],
     'bilan':        ['vendeur','comptable','responsable','superadmin'],
-    'accueil':      ['responsable','superadmin'],
+    'accueil':      ['responsable','superadmin','membre'],
     'billets':      ['responsable','superadmin'],
     'journaux':     ['responsable','superadmin']
   };
@@ -1815,8 +1815,8 @@ function renderAccueil(){
     return `<div style="display:flex;align-items:center;gap:.6rem;padding:.55rem .3rem;border-bottom:1px solid rgba(255,255,255,.06)">
       <div style="flex:1;min-width:0"><div style="font-weight:600;font-size:.92rem">${esc(r.g)}</div>
       <div style="font-size:.74rem;color:#94a3b8"><span style="color:${cfg.textColor}">${cfg.emoji} ${tblNameH(r.t)}</span> · ${isPaid(r.t)?'<span style="color:#48bb78">table réglée</span>':`<span style="color:#ed8936">reste dû ${eur(due)}</span>`}</div></div>
-      ${due>0?`<button onclick="openModal('${r.t.id}')" title="Ouvrir la fiche de la table pour encaisser" style="padding:.45rem .6rem;border-radius:20px;font-size:.78rem;cursor:pointer;border:1px solid rgba(237,137,54,.6);background:rgba(237,137,54,.12);color:#ed8936">💶 Encaisser</button>`:''}
-      <button onclick="toggleArrived('${r.t.id}',${r.i})" style="min-width:110px;padding:.5rem .7rem;border-radius:20px;font-weight:700;font-size:.82rem;cursor:pointer;border:1px solid ${r.a?'rgba(72,187,120,.6)':'rgba(212,175,55,.6)'};background:${r.a?'rgba(72,187,120,.2)':'rgba(212,175,55,.15)'};color:${r.a?'#48bb78':'var(--accent)'}">${r.a?'✅ Arrivé':'Marquer arrivé'}</button></div>`;}).join('')
+      ${!canWrite('gestion')?`<span style="font-size:.8rem;font-weight:700;color:${r.a?'#48bb78':'#94a3b8'};white-space:nowrap">${r.a?'✅ Arrivé':'Attendu'}</span>`:''}${canWrite('gestion')&&due>0?`<button onclick="openModal('${r.t.id}')" title="Ouvrir la fiche de la table pour encaisser" style="padding:.45rem .6rem;border-radius:20px;font-size:.78rem;cursor:pointer;border:1px solid rgba(237,137,54,.6);background:rgba(237,137,54,.12);color:#ed8936">💶 Encaisser</button>`:''}
+      ${canWrite('gestion')?`<button onclick="toggleArrived('${r.t.id}',${r.i})" style="min-width:110px;padding:.5rem .7rem;border-radius:20px;font-weight:700;font-size:.82rem;cursor:pointer;border:1px solid ${r.a?'rgba(72,187,120,.6)':'rgba(212,175,55,.6)'};background:${r.a?'rgba(72,187,120,.2)':'rgba(212,175,55,.15)'};color:${r.a?'#48bb78':'var(--accent)'}">${r.a?'✅ Arrivé':'Marquer arrivé'}</button>`:''}</div>`;}).join('')
     +(rows.length>200?`<p style="color:#94a3b8;font-size:.75rem;padding:.5rem">… ${rows.length-200} autres : affinez la recherche.</p>`:'')
     :'<p style="color:#94a3b8;font-size:.8rem;text-align:center;padding:1.2rem">Aucun invité ne correspond.</p>';
   // Tables dont le NOM correspond à la recherche (ex. « Famille Kamga », « FONGA »)
@@ -2229,6 +2229,20 @@ function tkExportPrinter(){
 }
 
 // ── Contrôle d'un billet à l'entrée ──
+// Enregistrement ciblé d'un passage : seuls le billet et la liste de la table sont écrits
+// (c'est ce que les règles Firebase autorisent au rôle Membre)
+function _tkCommit(tk, t){
+  try { localStorage.setItem(LS_KEY, JSON.stringify(D)); } catch(e) {}
+  if(!(FIREBASE_READY && fbAuth.currentUser)) return;
+  const id=tkId(tk.n), upd={};
+  upd['tickets/'+id]=_clone(tk);
+  if(t){ upd['tables/'+t.id+'/guests']=_clone(t.guests); upd['tables/'+t.id+'/arrived']=_clone(arrivedList(t)); }
+  if(_lastSynced){
+    _lastSynced.tickets=_lastSynced.tickets||{}; _lastSynced.tickets[id]=_clone(tk);
+    if(t&&_lastSynced.tables&&_lastSynced.tables[t.id]){ _lastSynced.tables[t.id].guests=_clone(t.guests); _lastSynced.tables[t.id].arrived=_clone(arrivedList(t)); }
+  }
+  fbDb.ref(FB_DATA_PATH).update(upd).catch(e=>{ console.error('Firebase scan:',e); notify('❌ Passage refusé par le serveur : vérifiez les règles Firebase (droits du Membre)','err'); });
+}
 function tkParse(txt){
   txt=String(txt||'').trim();
   let m=txt.match(/^GALA\|([^|]+)\|(\d{1,6})\|([A-Z0-9]{4,12})$/i);
@@ -2248,7 +2262,7 @@ async function tkCheckIn(txt, placeTableId){
   if(placeTableId){
     if(!_tkPlace(tk, placeTableId, tk.guest)) return {status:'unplaced', title:'Table complète', msg:'Choisissez une autre table.', tk, manual:!p.viaQR};
     logAction('Billets',`Billet ${tkNum(tk.n)} placé à l'entrée → ${tblName(tkTable(tk))}`,'edit');
-    save();   // enregistrer le placement AVANT la validation du passage
+    _tkCommit(tk, tkTable(tk));   // enregistrer le placement AVANT la validation du passage
   }
   if(!tkTable(tk)) return {status:'unplaced', title:`Billet n° ${tkNum(tk.n)} valable${tk.cat&&CATS[tk.cat]?' — '+CATS[tk.cat].label:''}`, msg:tk.cat&&CATS[tk.cat]?`Choisissez une table ${CATS[tk.cat].label} pour l'installer et le marquer arrivé.`:'Choisissez sa table pour le marquer arrivé.', tk, manual:!p.viaQR};
   // Réservation atomique du passage : deux téléphones ne peuvent pas valider le même billet
@@ -2265,7 +2279,7 @@ async function tkCheckIn(txt, placeTableId){
   tk.scanned=ts; tk.scannedBy=who; _tkSetArrived(tk,true);
   const t=tkTable(tk);
   logAction('Arrivées',`Billet ${tkNum(tk.n)} scanné : ${tk.guestKey||tk.guest} (${tblName(t)})`,'add');
-  save(); renderDashboard();
+  _tkCommit(tk, t); renderDashboard();
   if(document.getElementById('accueil').classList.contains('active')) renderAccueil();
   return {status:'ok', title:`Bienvenue ! Billet n° ${tkNum(tk.n)}`, tk, manual:!p.viaQR};
 }
@@ -2277,7 +2291,7 @@ function _tkResultHTML(res, ctx){
   if(res.status==='ok'&&t){ const due=dueAmt(t), cfg=CATS[t.category];
     body=`<div style="font-size:1.05rem;margin-top:.35rem"><strong>${esc(tk.guestKey||tk.guest)}</strong></div>
       <div style="font-size:.9rem;color:${cfg.textColor};margin-top:.2rem">${cfg.emoji} Table ${tblNameH(t)}</div>
-      <div style="font-size:.85rem;margin-top:.3rem">${due>0?`<span style="color:#ed8936;font-weight:700">⚠️ Reste dû sur la table : ${eur(due)}</span> <button onclick="${ctx==='modal'?'closeScanner();':''}openModal('${t.id}')" style="margin-left:.3rem;padding:.3rem .6rem;border-radius:16px;border:1px solid rgba(237,137,54,.6);background:rgba(237,137,54,.12);color:#ed8936;cursor:pointer">💶 Encaisser</button>`:'<span style="color:#48bb78">Table réglée</span>'}</div>`; }
+      <div style="font-size:.85rem;margin-top:.3rem">${due>0?`<span style="color:#ed8936;font-weight:700">⚠️ Reste dû sur la table : ${eur(due)}</span> ${canWrite('gestion')?`<button onclick="${ctx==='modal'?'closeScanner();':''}openModal('${t.id}')" style="margin-left:.3rem;padding:.3rem .6rem;border-radius:16px;border:1px solid rgba(237,137,54,.6);background:rgba(237,137,54,.12);color:#ed8936;cursor:pointer">💶 Encaisser</button>`:'<span style="font-size:.8rem;color:#e2e8f0">— prévenez un Responsable pour l\'encaissement</span>'}`:'<span style="color:#48bb78">Table réglée</span>'}</div>`; }
   if(res.manual&&tk&&res.status!=='bad') body+=`<div style="font-size:.8rem;margin-top:.45rem;color:#e2e8f0">Saisie manuelle : vérifiez que le code imprimé sous le QR est bien <strong style="font-family:monospace;letter-spacing:1px;color:var(--accent)">${tk.code}</strong></div>`;
   if(res.status==='unplaced'&&tk){
     const free=Object.values(D.tables).filter(x=>x.guests.length<x.capacity), catOrd=Object.keys(CATS), mine=tk.cat||'';
@@ -2309,7 +2323,7 @@ function _tkBeep(ok){
   }catch(e){}
 }
 async function tkManualCheck(ctx){
-  if(!canWrite('gestion')){ notify('🔒 Accès insuffisant','err'); return; }
+  if(!canScan()){ notify('🔒 Accès insuffisant','err'); return; }
   const inp=document.getElementById(ctx==='modal'?'scanManual':'tkManual'); const v=(inp.value||'').trim(); if(!v) return;
   const res=await tkCheckIn(v); inp.value=''; _tkShow(res, ctx);
 }
@@ -2317,7 +2331,7 @@ async function tkManualCheck(ctx){
 // ── Scanner (caméra du téléphone ou de l'ordinateur) ──
 let _scan={stream:null,timer:0,paused:false,det:null,busy:false,resume:0};
 async function openScanner(){
-  if(!canWrite('gestion')){ notify('🔒 Accès insuffisant','err'); return; }
+  if(!canScan()){ notify('🔒 Accès insuffisant','err'); return; }
   const m=document.getElementById('scanModal'); m.style.display='flex';
   document.getElementById('scanResult').innerHTML='';
   const msg=document.getElementById('scanMsg'); msg.textContent='Ouverture de la caméra…';
@@ -3449,6 +3463,8 @@ function canWrite(page) {
 }
 
 function isAuthenticated() { return currentRole !== null; }
+// Contrôle des billets à l'entrée : Responsables, Super Admin… et Membres (le jour J)
+function canScan() { return ['superadmin','responsable','membre'].includes(currentRole); }
 
 // ── Gestion des rôles Firebase ──
 function togglePwdVisibility() {
