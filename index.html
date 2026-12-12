@@ -375,6 +375,7 @@ body.is-authenticated #roleLoginBtns{display:none!important;}
     <p style="font-size:.78rem;color:#94a3b8;margin-bottom:1rem">Créez un compte et attribuez un rôle. Le compte est automatiquement enregistré dans Firebase Authentication.</p>
     <div style="display:grid;gap:.65rem;margin-bottom:.9rem">
       <div style="display:flex;gap:.65rem;flex-wrap:wrap">
+        <input id="roleName" type="text" placeholder="Prénom et nom" autocomplete="off" style="flex:2;min-width:180px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.15);border-radius:8px;padding:.6rem .9rem;color:var(--text);font-size:.85rem">
         <input id="roleEmail" type="email" placeholder="Email de l'utilisateur" style="flex:2;min-width:180px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.15);border-radius:8px;padding:.6rem .9rem;color:var(--text);font-size:.85rem">
         <select id="roleSelect" style="flex:1;min-width:130px;background:#0f3460;border:1px solid rgba(212,175,55,.3);border-radius:8px;padding:.6rem;color:var(--text);font-size:.85rem">
           <option value="membre">👤 Membre</option>
@@ -859,7 +860,7 @@ function getDefaultDrinks(cat) {
 // ══════════════════════════════════════════════════════════════
 // STATE
 // ══════════════════════════════════════════════════════════════
-let D = { event:defaultEvent(), config:defaultConfig(), tables:{}, products:{}, sales:[], expenses:[] };
+let D = { event:defaultEvent(), config:defaultConfig(), tables:{}, products:{}, sales:[], expenses:[], userNames:{} };
 D.tables = mkTables(D.config);
 D.products = mkProducts();
 
@@ -940,7 +941,7 @@ function _diffPaths() {
     if (!_same(D[k], base[k])) upd[k] = _clone(D[k]);
   }
   // Nœuds par élément : une table / un produit à la fois
-  for (const k of ['tables', 'products']) {
+  for (const k of ['tables', 'products', 'userNames']) {
     const cur = D[k] || {}, old = base[k] || {};
     for (const id of Object.keys(cur)) if (!_same(cur[id], old[id])) upd[k + '/' + id] = _clone(cur[id]);
     for (const id of Object.keys(old)) if (!(id in cur)) upd[k + '/' + id] = null;
@@ -1013,6 +1014,7 @@ function applyRemoteData(p) {
     cleanupExcessGuests();
   }
   if(p.defaultDrinks) D.defaultDrinks = p.defaultDrinks;
+  D.userNames = (p.userNames && typeof p.userNames === 'object') ? p.userNames : (D.userNames || {});
   if(p.products) D.products = p.products;
   else if(p.drinks) {
     D.products = mkProducts();
@@ -2287,6 +2289,7 @@ function logAction(page, action, type, amount) {
     ts:     Date.now(),
     page:   page,
     email:  email,
+    name:   userName(String(email).replace(/\./g,'_')) || null,
     role:   currentRole,
     action: action,
     type:   type
@@ -2332,7 +2335,7 @@ function renderJournaux() {
           <div style="font-size:.74rem;margin-top:.22rem;display:flex;flex-wrap:wrap;gap:.4rem;align-items:center">
             <span style="color:${r.color};background:rgba(0,0,0,.25);padding:.1rem .5rem;border-radius:20px">${r.emoji} ${r.label}</span>
             <span style="color:#94a3b8">📄 ${esc(e.page)}</span>
-            <span style="color:#64748b">${esc(e.email)}</span>
+            <span style="color:#64748b">${e.name ? '<strong style="color:#cbd5e1">' + esc(e.name) + '</strong> · ' : ''}${esc(e.email)}</span>
           </div>
         </div>
         <div style="text-align:right;white-space:nowrap;min-width:80px">
@@ -2750,7 +2753,8 @@ function _doReset() {
     cancelReset();
     localStorage.removeItem(LS_KEY);
     const savedEvent = D.event || defaultEvent(); // conserver les infos événement
-    D = {event:savedEvent, config:defaultConfig(), tables:{}, products:{}, sales:[], expenses:[]};
+    const savedNames = D.userNames || {};          // conserver les noms des comptes
+    D = {event:savedEvent, config:defaultConfig(), tables:{}, products:{}, sales:[], expenses:[], userNames:savedNames};
     D.tables = mkTables(D.config); D.products = mkProducts();
     renderHeader();
     try { localStorage.setItem(LS_KEY, JSON.stringify(D)); } catch(e) {}
@@ -2809,7 +2813,8 @@ function showWelcome(role) {
   const w = document.getElementById('welcome'); if (w) w.classList.add('active');
   document.querySelectorAll('.nav-tab[data-section="welcome"]').forEach(b => b.classList.add('active'));
   if (role && ROLES[role]) {
-    const em = (FIREBASE_READY && fbAuth.currentUser) ? fbAuth.currentUser.email : 'mode local';
+    let em = (FIREBASE_READY && fbAuth.currentUser) ? fbAuth.currentUser.email : 'mode local';
+    const nm = userName(String(em).replace(/\./g,'_')); if (nm) em = nm + ' (' + em + ')';
     document.getElementById('welcomeSessionWho').textContent = em + ' — ' + ROLES[role].emoji + ' ' + ROLES[role].label;
     if (ws) ws.style.display = 'block';
     if (wh) wh.textContent = 'Choisissez votre rôle, ou continuez avec la session ouverte';
@@ -2884,10 +2889,12 @@ function togglePwdVisibility() {
 
 function assignRole() {
   if (!canWrite('config')) { notify('🔒 Accès insuffisant', 'err'); return; }
+  const name     = document.getElementById('roleName').value.trim().replace(/\s+/g,' ');
   const email    = document.getElementById('roleEmail').value.trim().toLowerCase();
   const role     = document.getElementById('roleSelect').value;
   const password = document.getElementById('rolePassword').value;
   const msgEl    = document.getElementById('roleFormMsg');
+  if (!name)     { msgEl.style.color='var(--danger)'; msgEl.textContent='⚠️ Saisissez le prénom et le nom de la personne.'; return; }
   if (!email)    { msgEl.style.color='var(--danger)'; msgEl.textContent='⚠️ Saisissez un email.'; return; }
   if (!password || password.length < 6) { msgEl.style.color='var(--danger)'; msgEl.textContent='⚠️ Mot de passe requis (6 caractères min).'; return; }
 
@@ -2916,9 +2923,12 @@ function assignRole() {
     const emailKey = email.replace(/\./g,'_');
     return fbDb.ref(FB_ROLES_PATH + '/' + emailKey).set(role)
       .then(() => fbDb.ref('firstLogins/' + ASSOCIATION_KEY + '/' + emailKey).set(true))
+      .then(() => { setUserName(emailKey, name); })
       .then(() => {
         msgEl.style.color='var(--success)';
-        msgEl.textContent='✅ Compte créé et rôle ' + (ROLES[role]?.label||role) + ' attribué à ' + email;
+        msgEl.textContent='✅ Compte créé et rôle ' + (ROLES[role]?.label||role) + ' attribué à ' + name + ' (' + email + ')';
+        logAction('Configuration', 'Compte créé : ' + name + ' (' + email + ') — ' + (ROLES[role]?.label||role), 'add');
+        document.getElementById('roleName').value='';
         document.getElementById('roleEmail').value='';
         document.getElementById('rolePassword').value='';
         document.getElementById('pwdToggleBtn').textContent='👁️';
@@ -2940,8 +2950,12 @@ function renderRolesList() {
     el.innerHTML = entries.map(([key, role]) => {
       const email = key.replace(/_/g,'.');
       const r = ROLES[role] || {label:role, emoji:'?', color:'#94a3b8'};
-      return `<div style="display:flex;justify-content:space-between;align-items:center;padding:.42rem 0;border-bottom:1px solid rgba(255,255,255,.05)">
-        <span style="font-size:.82rem">${esc(email)}</span>
+      const nm = userName(key);
+      const who = nm
+        ? `<strong style="font-size:.86rem">${esc(nm)}</strong> <button onclick="editUserName('${key}')" title="Modifier le nom" style="background:none;border:none;cursor:pointer;font-size:.8rem;padding:0 .2rem">✏️</button><br><span style="font-size:.74rem;color:#94a3b8">${esc(email)}</span>`
+        : `<span style="font-size:.82rem">${esc(email)}</span><br><button onclick="editUserName('${key}')" style="background:rgba(212,175,55,.15);border:1px solid rgba(212,175,55,.5);color:#d4af37;border-radius:6px;cursor:pointer;font-size:.72rem;padding:.12rem .5rem;margin-top:.2rem">✏️ Ajouter le nom</button>`;
+      return `<div style="display:flex;justify-content:space-between;align-items:center;gap:.6rem;padding:.5rem 0;border-bottom:1px solid rgba(255,255,255,.05)">
+        <div>${who}</div>
         <div style="display:flex;align-items:center;gap:.6rem">
           <span style="font-size:.74rem;color:${r.color};background:rgba(0,0,0,.25);padding:.18rem .6rem;border-radius:20px">${r.emoji} ${r.label}</span>
           <button onclick="removeRole('${key}')" style="background:none;border:none;color:#64748b;cursor:pointer;font-size:.76rem">✕</button>
@@ -2951,9 +2965,27 @@ function renderRolesList() {
   });
 }
 
+function userName(key) { return (D.userNames && D.userNames[key]) || ''; }
+function setUserName(key, name) {
+  if (!D.userNames) D.userNames = {};
+  if (name) D.userNames[key] = name; else delete D.userNames[key];
+  save();
+}
+function editUserName(key) {
+  if (!canWrite('config')) { notify('🔒 Accès insuffisant', 'err'); return; }
+  const email = key.replace(/_/g,'.');
+  const v = prompt('Prénom et nom pour ' + email + ' :', userName(key));
+  if (v === null) return;
+  const name = v.trim().replace(/\s+/g,' ');
+  setUserName(key, name);
+  logAction('Configuration', 'Nom du compte ' + email + ' : ' + (name || '(effacé)'), 'edit');
+  notify(name ? '✅ Nom enregistré' : 'Nom effacé');
+  renderRolesList();
+}
+
 function removeRole(key) {
   if (!canWrite('config')) { notify('🔒 Accès insuffisant', 'err'); return; }
-  if (!confirm('Retirer le rôle de ' + key.replace(/_/g,'.') + ' ?')) return;
+  if (!confirm('Retirer le rôle de ' + (userName(key) ? userName(key) + ' (' + key.replace(/_/g,'.') + ')' : key.replace(/_/g,'.')) + ' ?')) return;
   fbDb.ref(FB_ROLES_PATH + '/' + key).remove()
     .then(() => { notify('✅ Rôle supprimé'); renderRolesList(); })
     .catch(() => notify('Erreur', 'err'));
