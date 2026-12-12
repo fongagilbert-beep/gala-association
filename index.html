@@ -259,6 +259,7 @@ body.is-authenticated #roleLoginBtns{display:none!important;}
   <button class="nav-tab" data-section="plan" onclick="showSection('plan')">🗺️ Plan de salle</button>
   <button class="nav-tab" data-section="gestion" onclick="showSection('gestion')">👥 Gestion tables</button>
   <button class="nav-tab" data-section="accueil" onclick="showSection('accueil')">🚪 Arrivées</button>
+  <button class="nav-tab" data-section="billets" onclick="showSection('billets')">🎟️ Billets</button>
   <button class="nav-tab" data-section="produits" onclick="showSection('produits')">🥂 Ventes</button>
   <button class="nav-tab" data-section="statistiques" onclick="showSection('statistiques')">📈 Statistiques</button>
   <button class="nav-tab" data-section="bilan" onclick="showSection('bilan')">💰 Bilan</button>
@@ -485,6 +486,12 @@ body.is-authenticated #roleLoginBtns{display:none!important;}
   <div class="stats-grid" id="accueilStats"></div>
   <div class="card">
     <h2>🚪 Arrivées des invités</h2>
+    <div style="display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin-bottom:.4rem">
+      <button class="btn btn-primary" onclick="openScanner()" style="font-size:1rem;padding:.7rem 1.2rem">📷 Scanner un billet</button>
+      <input id="tkManual" inputmode="numeric" placeholder="ou n° du billet" onkeypress="if(event.key==='Enter')tkManualCheck('page')" style="width:150px;background:rgba(255,255,255,.06);border:1px solid rgba(212,175,55,.3);border-radius:8px;padding:.62rem .8rem;color:var(--text);font-size:.9rem">
+      <button class="btn" onclick="tkManualCheck('page')" style="background:rgba(255,255,255,.08);color:var(--text)">Valider</button>
+    </div>
+    <div id="tkInlineResult" style="margin-bottom:.8rem"></div>
     <input type="text" class="search-bar" id="accueilSearch" placeholder="🔍 Nom de l'invité ou de la table…" oninput="renderAccueil()">
     <div class="sub-tabs" id="accueilTabs">
       <button class="sub-tab active" onclick="accueilFilter='attendus';document.querySelectorAll('#accueilTabs .sub-tab').forEach(b=>b.classList.remove('active'));this.classList.add('active');renderAccueil()">Attendus</button>
@@ -492,6 +499,57 @@ body.is-authenticated #roleLoginBtns{display:none!important;}
       <button class="sub-tab" onclick="accueilFilter='tous';document.querySelectorAll('#accueilTabs .sub-tab').forEach(b=>b.classList.remove('active'));this.classList.add('active');renderAccueil()">Tous</button>
     </div>
     <div id="accueilList"></div>
+  </div>
+</div>
+
+<!-- BILLETS -->
+<div id="billets" class="section">
+  <div class="stats-grid" id="tkStats"></div>
+  <div class="card">
+    <h2>🎟️ Billets à QR code</h2>
+    <p style="font-size:.8rem;color:#94a3b8;margin-bottom:.9rem">Chaque billet porte un numéro et un QR code unique, protégé par un code secret. À l'entrée, l'onglet 🚪 Arrivées scanne le billet et marque l'invité arrivé ; un billet déjà utilisé ou falsifié est refusé. 1 billet = 1 personne.</p>
+    <div style="display:flex;flex-wrap:wrap;gap:.55rem;align-items:center">
+      <span style="font-size:.85rem">Créer</span>
+      <input id="tkBooksN" type="number" min="1" max="50" value="1" style="width:70px;background:rgba(255,255,255,.06);border:1px solid rgba(212,175,55,.3);border-radius:8px;padding:.5rem;color:var(--text);font-size:.85rem">
+      <span style="font-size:.85rem">carnet(s) de 10 billets</span>
+      <button class="btn btn-primary" onclick="tkCreateBooks()">➕ Créer</button>
+      <span style="flex:1"></span>
+      <button class="btn" onclick="tkPrint('all')" style="background:rgba(255,255,255,.08);color:var(--text)">🖨️ Imprimer tous les carnets</button>
+      <button class="btn" onclick="tkExportPrinter()" style="background:rgba(255,255,255,.08);color:var(--text)">📤 Fichier pour l'imprimeur</button>
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin-top:.9rem;padding:.7rem .8rem;border:1px dashed rgba(212,175,55,.4);border-radius:10px;background:rgba(212,175,55,.05)">
+      <strong style="font-size:.85rem;color:var(--accent)">Placer par lot :</strong>
+      <span style="font-size:.85rem">billets du n°</span>
+      <input id="tkLotFrom" inputmode="numeric" placeholder="1" style="width:70px;background:rgba(255,255,255,.06);border:1px solid rgba(212,175,55,.3);border-radius:8px;padding:.45rem;color:var(--text);font-size:.85rem">
+      <span style="font-size:.85rem">au n°</span>
+      <input id="tkLotTo" inputmode="numeric" placeholder="10" style="width:70px;background:rgba(255,255,255,.06);border:1px solid rgba(212,175,55,.3);border-radius:8px;padding:.45rem;color:var(--text);font-size:.85rem">
+      <span style="font-size:.85rem">→ table</span>
+      <select id="tkLotTable" style="min-width:200px;padding:.45rem;border-radius:8px;background:#0f3460;border:1px solid rgba(212,175,55,.3);color:#e2e8f0;font-size:.82rem"></select>
+      <button class="btn btn-primary" onclick="tkAssignLot()">Placer</button>
+    </div>
+    <p style="font-size:.74rem;color:#94a3b8;margin-top:.7rem">Ouvrez un carnet (▸) pour placer chaque billet à une table et noter le nom de l'invité : il est alors inscrit à la table. Un billet non placé pourra aussi être placé au moment du scan.</p>
+  </div>
+  <div id="tkBooksList"></div>
+</div>
+
+<!-- SCANNER DE BILLETS -->
+<div id="scanModal" style="display:none;position:fixed;inset:0;z-index:1500;background:rgba(10,10,25,.97);flex-direction:column;align-items:center;overflow-y:auto;padding:1rem">
+  <div style="width:100%;max-width:520px">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:.6rem">
+      <h2 style="color:var(--accent);font-size:1.15rem">📷 Contrôle des billets</h2>
+      <button onclick="closeScanner()" style="background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);color:#e2e8f0;border-radius:8px;padding:.45rem .8rem;cursor:pointer;font-size:.9rem">✕ Fermer</button>
+    </div>
+    <div style="position:relative;width:100%;aspect-ratio:1/1;background:#000;border-radius:14px;overflow:hidden;border:2px solid rgba(212,175,55,.5)">
+      <video id="scanVideo" playsinline muted autoplay style="width:100%;height:100%;object-fit:cover"></video>
+      <div style="position:absolute;inset:18%;border:3px solid rgba(212,175,55,.85);border-radius:12px;box-shadow:0 0 0 999px rgba(0,0,0,.25);pointer-events:none"></div>
+    </div>
+    <canvas id="scanCanvas" style="display:none"></canvas>
+    <div id="scanMsg" style="text-align:center;color:#94a3b8;font-size:.88rem;margin-top:.6rem;min-height:1.4rem"></div>
+    <div id="scanResult"></div>
+    <div style="display:flex;gap:.45rem;margin-top:.9rem">
+      <input id="scanManual" inputmode="numeric" placeholder="QR illisible ? N° du billet" onkeypress="if(event.key==='Enter')tkManualCheck('modal')" style="flex:1;background:rgba(255,255,255,.06);border:1px solid rgba(212,175,55,.3);border-radius:8px;padding:.6rem .8rem;color:var(--text);font-size:.9rem">
+      <button class="btn btn-primary" onclick="tkManualCheck('modal')">Valider</button>
+    </div>
   </div>
 </div>
 
@@ -863,7 +921,7 @@ function getDefaultDrinks(cat) {
 // ══════════════════════════════════════════════════════════════
 // STATE
 // ══════════════════════════════════════════════════════════════
-let D = { event:defaultEvent(), config:defaultConfig(), tables:{}, products:{}, sales:[], expenses:[], userNames:{} };
+let D = { event:defaultEvent(), config:defaultConfig(), tables:{}, products:{}, sales:[], expenses:[], userNames:{}, tickets:{} };
 D.tables = mkTables(D.config);
 D.products = mkProducts();
 
@@ -944,7 +1002,7 @@ function _diffPaths() {
     if (!_same(D[k], base[k])) upd[k] = _clone(D[k]);
   }
   // Nœuds par élément : une table / un produit à la fois
-  for (const k of ['tables', 'products', 'userNames']) {
+  for (const k of ['tables', 'products', 'userNames', 'tickets']) {
     const cur = D[k] || {}, old = base[k] || {};
     for (const id of Object.keys(cur)) if (!_same(cur[id], old[id])) upd[k + '/' + id] = _clone(cur[id]);
     for (const id of Object.keys(old)) if (!(id in cur)) upd[k + '/' + id] = null;
@@ -1017,6 +1075,7 @@ function applyRemoteData(p) {
     cleanupExcessGuests();
   }
   if(p.defaultDrinks) D.defaultDrinks = p.defaultDrinks;
+  D.tickets = (p.tickets && typeof p.tickets === 'object') ? p.tickets : (D.tickets || {});
   D.userNames = (p.userNames && typeof p.userNames === 'object') ? p.userNames : (D.userNames || {});
   if(p.products) D.products = p.products;
   else if(p.drinks) {
@@ -1141,6 +1200,7 @@ function updateNavTabs() {
     'statistiques': ['vendeur','comptable','responsable','superadmin'],
     'bilan':        ['vendeur','comptable','responsable','superadmin'],
     'accueil':      ['responsable','superadmin'],
+    'billets':      ['responsable','superadmin'],
     'journaux':     ['responsable','superadmin']
   };
   document.querySelectorAll('.nav-tab').forEach(btn => {
@@ -1153,7 +1213,7 @@ function updateNavTabs() {
 function render(id) {
   ({dashboard:renderDashboard,config:renderConfig,plan:renderPlan,
     gestion:renderGestion,produits:renderProduits,statistiques:renderStats,bilan:renderBilan,
-    accueil:renderAccueil,journaux:renderJournaux})[id]?.();
+    accueil:renderAccueil,billets:renderBillets,journaux:renderJournaux})[id]?.();
 }
 
 // ══════════════════════════════════════════════════════════════
@@ -1803,6 +1863,390 @@ function accueilWalkIn(){
   renderAccueil(); renderDashboard();
   notify(`✅ ${name} inscrit à ${tblName(t)} et marqué arrivé`);
 }
+// ══════════════════════════════════════════════════════════════
+// BILLETS À QR CODE (carnets de 10, scan à l'entrée)
+// ══════════════════════════════════════════════════════════════
+const QRGEN_URL = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js';
+const JSQR_URL  = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js';
+const TK_PER_BOOK = 10;
+const tkId  = n => 'b' + String(n).padStart(4,'0');
+const tkNum = n => String(n).padStart(4,'0');
+const tkList = () => Object.values(D.tickets||{}).filter(t=>t&&t.n).sort((a,b)=>a.n-b.n);
+const tkTable = tk => (tk && tk.table && D.tables[tk.table]) ? D.tables[tk.table] : null;
+const tkPayload = tk => `GALA|${ASSOCIATION_KEY}|${tkNum(tk.n)}|${tk.code}`;
+const _tkWho = () => (FIREBASE_READY && fbAuth.currentUser) ? fbAuth.currentUser.email : 'local';
+const _hm = ts => new Date(ts).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
+let _tkOpenBooks = new Set();
+
+function _loadScript(url, globalName){
+  if (window[globalName]) return Promise.resolve(window[globalName]);
+  return new Promise((ok,ko)=>{ const sc=document.createElement('script'); sc.src=url; sc.onload=()=>window[globalName]?ok(window[globalName]):ko(new Error('lib')); sc.onerror=ko; document.head.appendChild(sc); });
+}
+function _tkSecret(){
+  const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789', r=new Uint8Array(6);
+  crypto.getRandomValues(r); return [...r].map(x=>A[x%A.length]).join('');
+}
+
+// ── Placement d'un billet à une table (1 billet = 1 place) ──
+function _tkUnplace(tk){
+  const t=tkTable(tk);
+  if(t && tk.added && tk.guestKey){
+    const i=t.guests.indexOf(tk.guestKey);
+    if(i>=0){ const a=arrivedList(t); t.guests.splice(i,1); a.splice(i,1); t.arrived=a; }
+  }
+  tk.table=''; tk.added=false; tk.guestKey='';
+}
+function _tkPlace(tk, tableId, name){
+  tk.guest=name||''; tk.table=''; tk.added=false; tk.guestKey='';
+  const t=D.tables[tableId]; if(!t) return true;
+  const g=name||('Billet n°'+tkNum(tk.n));
+  tk.table=tableId; tk.guestKey=g;
+  if(t.guests.includes(g)) return true;                 // invité déjà inscrit à cette table
+  if(t.guests.length>=t.capacity){ tk.table=''; tk.guestKey=''; return false; }
+  t.arrived=arrivedList(t); t.guests.push(g); t.arrived.push(false); tk.added=true;
+  return true;
+}
+function _tkSetArrived(tk, val){
+  const t=tkTable(tk); if(!t) return;
+  let i=t.guests.indexOf(tk.guestKey||tk.guest);
+  if(i<0 && val){ if(!_tkPlace(tk,t.id,tk.guest)) return; i=t.guests.indexOf(tk.guestKey); }
+  if(i<0) return;
+  const a=arrivedList(t); a[i]=!!val; t.arrived=a;
+}
+
+function tkCreateBooks(){
+  if(!canWrite('gestion')){ notify('🔒 Accès insuffisant','err'); return; }
+  const k=parseInt(document.getElementById('tkBooksN').value,10);
+  if(!(k>=1&&k<=50)){ notify('Entre 1 et 50 carnets à la fois','err'); return; }
+  if(!D.tickets) D.tickets={};
+  const max=tkList().reduce((m,t)=>Math.max(m,t.n),0);
+  const start=Math.ceil(max/TK_PER_BOOK)*TK_PER_BOOK;   // un carnet commence toujours à 1, 11, 21…
+  for(let i=1;i<=k*TK_PER_BOOK;i++){
+    const n=start+i;
+    D.tickets[tkId(n)]={n, book:Math.ceil(n/TK_PER_BOOK), code:_tkSecret(), table:'', guest:'', guestKey:'', added:false, holder:'', scanned:0, scannedBy:''};
+  }
+  logAction('Billets',`${k} carnet(s) créé(s) : billets ${tkNum(start+1)} à ${tkNum(start+k*TK_PER_BOOK)}`,'add');
+  save(); renderBillets();
+  notify(`✅ ${k} carnet(s) créé(s) : n° ${tkNum(start+1)} à ${tkNum(start+k*TK_PER_BOOK)}`);
+}
+function tkDeleteBook(b){
+  if(!canWrite('gestion')){ notify('🔒 Accès insuffisant','err'); return; }
+  const tks=tkList().filter(t=>t.book===b);
+  if(tks.some(t=>t.scanned)){ notify('Ce carnet a des billets déjà scannés : suppression impossible','err'); return; }
+  if(!confirm(`Supprimer le carnet n°${b} (billets ${tkNum(tks[0].n)} à ${tkNum(tks[tks.length-1].n)}) ? Les billets imprimés ne seront plus valables.`)) return;
+  tks.forEach(tk=>{ _tkUnplace(tk); delete D.tickets[tkId(tk.n)]; });
+  logAction('Billets',`Carnet n°${b} supprimé`,'remove'); save(); renderBillets();
+}
+function tkSetHolder(b){
+  if(!canWrite('gestion')){ notify('🔒 Accès insuffisant','err'); return; }
+  const v=(document.getElementById('tkH_'+b).value||'').trim().replace(/\s+/g,' ');
+  tkList().filter(t=>t.book===b).forEach(tk=>tk.holder=v);
+  logAction('Billets',`Carnet n°${b} confié à : ${v||'(personne)'}`,'edit'); save(); notify('✅ Enregistré');
+}
+function tkAssign(id){
+  if(!canWrite('gestion')){ notify('🔒 Accès insuffisant','err'); renderBillets(); return; }
+  const tk=D.tickets[id]; if(!tk) return;
+  const tid=document.getElementById('tkT_'+id).value;
+  const nm=(document.getElementById('tkN_'+id).value||'').trim().replace(/\s+/g,' ');
+  _tkUnplace(tk);
+  if(!_tkPlace(tk,tid,nm)){ notify('Cette table est complète','err'); _tkPlace(tk,'',nm); }
+  if(tk.scanned) _tkSetArrived(tk,true);
+  const t=tkTable(tk);
+  logAction('Billets',`Billet ${tkNum(tk.n)} → ${t?tblName(t):'non placé'}${nm?' ('+nm+')':''}`,'edit');
+  save(); renderBillets();
+}
+function tkLotPrefill(a,b){
+  document.getElementById('tkLotFrom').value=a; document.getElementById('tkLotTo').value=b;
+  const s=document.getElementById('tkLotTable'); s.scrollIntoView({behavior:'smooth',block:'center'}); s.focus();
+  notify('Choisissez la table, puis « Placer »');
+}
+function tkAssignLot(){
+  if(!canWrite('gestion')){ notify('🔒 Accès insuffisant','err'); return; }
+  let a=parseInt(document.getElementById('tkLotFrom').value,10), b=parseInt(document.getElementById('tkLotTo').value,10);
+  if(!(a>0)){ notify('Indiquez le premier numéro','err'); return; }
+  if(!(b>0)) b=a; if(b<a) [a,b]=[b,a];
+  const tid=document.getElementById('tkLotTable').value, t=D.tables[tid];
+  const tks=tkList().filter(tk=>tk.n>=a&&tk.n<=b);
+  if(!tks.length){ notify(`Aucun billet entre ${tkNum(a)} et ${tkNum(b)}`,'err'); return; }
+  if(tks.length<b-a+1 && !confirm(`Seuls ${tks.length} billets existent entre ${tkNum(a)} et ${tkNum(b)}. Continuer ?`)) return;
+  if(t){
+    const moving=tks.filter(tk=>tk.table!==tid), free=t.capacity-t.guests.length;
+    if(moving.length>free){ notify(`${tblName(t)} n'a que ${free} place(s) libre(s) pour ${moving.length} billet(s)`,'err'); return; }
+    if(!confirm(`Placer les billets ${tkNum(a)} à ${tkNum(b)} (${tks.length}) à la table ${tblName(t)} ?`)) return;
+  } else if(!confirm(`Retirer les billets ${tkNum(a)} à ${tkNum(b)} de leur table ?`)) return;
+  let n=0;
+  tks.forEach(tk=>{ if(tk.table===tid) return; _tkUnplace(tk); if(_tkPlace(tk,tid,tk.guest)){ if(tk.scanned) _tkSetArrived(tk,true); n++; } });
+  logAction('Billets',`Lot ${tkNum(a)}–${tkNum(b)} → ${t?tblName(t):'non placés'} (${n} billet(s))`,'edit');
+  save(); renderBillets();
+  notify(t?`✅ ${n} billet(s) placé(s) à ${tblName(t)}`:`✅ ${n} billet(s) retiré(s) de leur table`);
+}
+function tkUnscan(id){
+  if(!canWrite('gestion')){ notify('🔒 Accès insuffisant','err'); return; }
+  const tk=D.tickets[id]; if(!tk||!tk.scanned) return;
+  if(!confirm(`Annuler le passage du billet ${tkNum(tk.n)} (scanné à ${_hm(tk.scanned)}) ? Il pourra être scanné de nouveau.`)) return;
+  tk.scanned=0; tk.scannedBy=''; _tkSetArrived(tk,false);
+  logAction('Billets',`Passage annulé : billet ${tkNum(tk.n)}`,'remove');
+  save(); renderBillets(); if(document.getElementById('accueil').classList.contains('active')) renderAccueil();
+}
+
+function renderBillets(){
+  const box=document.getElementById('tkBooksList'); if(!box) return;
+  const tks=tkList(), placed=tks.filter(t=>tkTable(t)).length, sc=tks.filter(t=>t.scanned).length;
+  document.getElementById('tkStats').innerHTML=`
+    <div class="stat-card"><div class="value">${tks.length}</div><div class="label">Billets</div></div>
+    <div class="stat-card"><div class="value">${placed}</div><div class="label">Placés à une table</div></div>
+    <div class="stat-card"><div class="value">${tks.length-placed}</div><div class="label">Non placés</div></div>
+    <div class="stat-card"><div class="value">${sc}</div><div class="label">Scannés à l'entrée</div></div>`;
+  const lotSel=document.getElementById('tkLotTable');
+  if(lotSel){ const keep=lotSel.value, co=Object.keys(CATS);
+    lotSel.innerHTML='<option value="">— retirer de leur table —</option>'+Object.values(D.tables).sort((a,b)=>co.indexOf(a.category)-co.indexOf(b.category)||a.id.localeCompare(b.id,'fr',{numeric:true}))
+      .map(t=>`<option value="${t.id}">${CATS[t.category].emoji} ${tblNameH(t)} — ${t.capacity-t.guests.length} place(s) libre(s)</option>`).join('');
+    if([...lotSel.options].some(o=>o.value===keep)) lotSel.value=keep; }
+  if(!tks.length){ box.innerHTML='<div class="card"><p style="color:#94a3b8;font-size:.85rem;text-align:center">Aucun carnet pour l\'instant. Créez-en ci-dessus.</p></div>'; return; }
+  const catOrd=Object.keys(CATS), tabs=Object.values(D.tables).sort((a,b)=>catOrd.indexOf(a.category)-catOrd.indexOf(b.category)||a.id.localeCompare(b.id,'fr',{numeric:true}));
+  const books={}; tks.forEach(t=>(books[t.book]=books[t.book]||[]).push(t));
+  box.innerHTML=Object.entries(books).map(([b,list])=>{
+    b=Number(b); const nP=list.filter(t=>tkTable(t)).length, nS=list.filter(t=>t.scanned).length, holder=list[0].holder||'';
+    const rows=list.map(tk=>{ const id=tkId(tk.n), cur=tk.table;
+      const opts=`<option value="">— non placé —</option>`+tabs.map(t=>{ const full=t.guests.length>=t.capacity&&t.id!==cur;
+        return `<option value="${t.id}" ${t.id===cur?'selected':''} ${full?'disabled':''}>${CATS[t.category].emoji} ${tblNameH(t)} (${t.guests.length}/${t.capacity})</option>`; }).join('');
+      return `<tr>
+        <td style="font-weight:700;color:var(--accent);white-space:nowrap">${tkNum(tk.n)}</td>
+        <td><select id="tkT_${id}" onchange="tkAssign('${id}')" style="width:100%;min-width:160px;padding:.35rem;border-radius:6px;background:#0f3460;border:1px solid rgba(212,175,55,.3);color:#e2e8f0;font-size:.78rem">${opts}</select></td>
+        <td><input id="tkN_${id}" value="${esc(tk.guest||'')}" placeholder="Nom de l'invité (facultatif)" onchange="tkAssign('${id}')" style="width:100%;min-width:140px;padding:.35rem .5rem;border-radius:6px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.15);color:#e2e8f0;font-size:.78rem"></td>
+        <td style="white-space:nowrap;font-size:.76rem">${tk.scanned?`<span style="color:#48bb78">✅ ${_hm(tk.scanned)}</span> <button onclick="tkUnscan('${id}')" title="Annuler le passage" style="background:none;border:none;color:#64748b;cursor:pointer">↩︎</button>`:'<span style="color:#94a3b8">—</span>'}</td>
+      </tr>`; }).join('');
+    const open=_tkOpenBooks.has(b);
+    return `<div class="card" style="padding:1rem 1.2rem">
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:.6rem">
+        <button onclick="_tkOpenBooks.${open?'delete':'add'}(${b});renderBillets()" style="background:none;border:none;color:var(--accent);font-weight:700;font-size:1rem;cursor:pointer">${open?'▾':'▸'} 📒 Carnet n°${b}</button>
+        <span style="font-size:.78rem;color:#94a3b8">billets ${tkNum(list[0].n)} à ${tkNum(list[list.length-1].n)} · ${nP}/${list.length} placés · ${nS} scannés</span>
+        <span style="flex:1"></span>
+        <input id="tkH_${b}" value="${esc(holder)}" placeholder="Confié à…" onchange="tkSetHolder(${b})" style="width:170px;padding:.35rem .5rem;border-radius:6px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.15);color:#e2e8f0;font-size:.78rem">
+        <button class="btn btn-ghost btn-sm" onclick="tkLotPrefill(${list[0].n},${list[list.length-1].n})" title="Placer tout ce carnet à une même table">📍 Tout le carnet</button>
+        <button class="btn btn-primary btn-sm" onclick="tkPrint(${b})">🖨️ Imprimer</button>
+        <button onclick="tkDeleteBook(${b})" title="Supprimer ce carnet" style="background:none;border:none;color:#64748b;cursor:pointer">✕</button>
+      </div>
+      ${open?`<div style="overflow-x:auto;margin-top:.7rem"><table><thead><tr><th>N°</th><th>Table</th><th>Invité</th><th>Entrée</th></tr></thead><tbody>${rows}</tbody></table></div>`:''}
+    </div>`; }).join('');
+}
+
+// ── Impression des carnets (une page A4 par carnet) ──
+async function tkPrint(book){
+  const tks=tkList().filter(t=>book==='all'||t.book===book);
+  if(!tks.length){ notify('Aucun billet à imprimer','err'); return; }
+  const w=window.open('','_blank');
+  if(!w){ notify('Autorisez l\'ouverture des fenêtres pour imprimer','err'); return; }
+  w.document.write('<p style="font-family:sans-serif;padding:2rem">Préparation des billets…</p>');
+  let QR; try{ QR=await _loadScript(QRGEN_URL,'qrcode'); }catch(e){ w.document.body.innerHTML='<p style="font-family:sans-serif;padding:2rem">Impossible de charger le générateur de QR code. Vérifiez la connexion Internet.</p>'; return; }
+  const ev=D.event||defaultEvent();
+  const svg=tk=>{ const q=QR(0,'M'); q.addData(tkPayload(tk)); q.make(); return q.createSvgTag({cellSize:4,margin:8,scalable:true}); };
+  const books={}; tks.forEach(t=>(books[t.book]=books[t.book]||[]).push(t));
+  const pages=Object.entries(books).map(([b,list])=>`<section class="page">
+    <div class="ph">Carnet n°${b} — billets ${tkNum(list[0].n)} à ${tkNum(list[list.length-1].n)}${list[0].holder?' — confié à '+esc(list[0].holder):''}</div>
+    ${list.map(tk=>{ const t=tkTable(tk);
+      return `<div class="tk">
+        <div class="st"><div class="sn">N° ${tkNum(tk.n)}</div>
+          <div class="sl">Nom : <span>${esc(tk.guest||'')}</span></div>
+          <div class="sl">Table : <span>${t?esc(tblName(t)):''}</span></div>
+          <div class="sl">Payé : ☐</div></div>
+        <div class="bi"><div class="bt">
+          <div class="an">${esc(ev.associationName)}</div>
+          <div class="ei">Soirée de Gala · ${esc(ev.eventDate)} · ${esc(ev.address)}</div>
+          <div class="bn">BILLET N° ${tkNum(tk.n)}</div>
+          <div class="ei">Entrée : 1 personne${t?' · Table '+esc(tblName(t)):''}${tk.guest?' · '+esc(tk.guest):''}</div>
+          <div class="nt">Présentez ce billet à l'entrée. Valable pour un seul passage.</div></div>
+          <div class="qr">${svg(tk)}<div class="cd">${tk.code}</div></div></div>
+      </div>`; }).join('')}
+  </section>`).join('');
+  w.document.open();
+  w.document.write(`<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><title>Billets — ${esc(ev.associationName)}</title><style>
+    @page{size:A4;margin:8mm}
+    *{box-sizing:border-box}body{margin:0;font-family:Arial,Helvetica,sans-serif;color:#1a1a2e}
+    .bar{padding:10px;text-align:center;background:#1a1a2e;color:#fff}.bar button{font-size:15px;padding:8px 18px;border-radius:8px;border:0;background:#d4af37;color:#1a1a2e;font-weight:700;cursor:pointer}
+    .page{width:194mm;height:281mm;margin:0 auto;page-break-after:always;display:flex;flex-direction:column}
+    .page:last-child{page-break-after:auto}
+    .ph{font-size:9pt;color:#555;height:5mm;line-height:5mm}
+    .tk{flex:1;display:flex;border:1px solid #b8962e;border-radius:3mm;margin-bottom:1.2mm;overflow:hidden}
+    .st{width:46mm;padding:2mm 3mm;border-right:1.2px dashed #888;font-size:8.5pt;display:flex;flex-direction:column;justify-content:space-around}
+    .sn{font-weight:700;font-size:11pt}.sl{border-bottom:1px dotted #999;white-space:nowrap;overflow:hidden}.sl span{font-weight:700}
+    .bi{flex:1;display:flex;align-items:center;padding:1.5mm 3mm;background:linear-gradient(90deg,#fff 0,#fdf8e8 100%)}
+    .bt{flex:1;min-width:0}.an{font-size:13pt;font-weight:700;letter-spacing:1px;color:#8a6d1a;text-transform:uppercase}
+    .ei{font-size:8.5pt;color:#333;margin-top:.6mm}.bn{font-size:15pt;font-weight:700;margin-top:1mm;letter-spacing:1px}
+    .nt{font-size:7pt;color:#777;margin-top:.8mm}
+    .qr{width:23mm;text-align:center}.qr svg{width:21mm;height:21mm;display:block;margin:0 auto}.cd{font-size:6.5pt;letter-spacing:1px;color:#555;font-family:monospace}
+    @media print{.bar{display:none}.bi{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+  </style></head><body><div class="bar"><button onclick="print()">🖨️ Imprimer</button> &nbsp; Format A4 · un carnet de 10 billets par page · découper le long des pointillés</div>${pages}</body></html>`);
+  w.document.close();
+  logAction('Billets', book==='all'?'Impression de tous les carnets':`Impression du carnet n°${book}`,'edit');
+}
+
+// ── Fichier pour un imprimeur (impression à données variables) ──
+function tkExportPrinter(){
+  const tks=tkList(); if(!tks.length){ notify('Créez d\'abord des carnets','err'); return; }
+  const ev=D.event||defaultEvent();
+  const rows=[['Numéro','Carnet','Contenu du QR code (à encoder tel quel)','Code de contrôle (à imprimer sous le QR)','Table','Invité','Association','Date','Lieu']];
+  tks.forEach(tk=>{ const t=tkTable(tk); rows.push([tkNum(tk.n),tk.book,tkPayload(tk),tk.code,t?tblName(t):'',tk.guest||'',ev.associationName,ev.eventDate,ev.address]); });
+  const info=[['Consignes pour l\'imprimeur'],[],
+    ['1. Encoder dans chaque QR code le texte de la colonne « Contenu du QR code », exactement, sans rien ajouter (pas d\'adresse web).'],
+    ['2. Imprimer sous chaque QR code le « Code de contrôle » et, en gros, le numéro du billet ; imprimer aussi la « Table » et l\'« Invité » quand ils sont renseignés.'],
+    ['3. QR code d\'au moins 2 cm de côté, en noir sur fond blanc, avec une marge blanche autour.'],
+    ['4. Carnets de 10 billets numérotés dans l\'ordre, souche numérotée à conserver.'],
+    ['5. Ne pas générer d\'autres QR codes : seuls ceux de ce fichier sont reconnus à l\'entrée.'],
+    [],['Billets',tks.length],['Carnets',new Set(tks.map(t=>t.book)).size]];
+  const _d=new Date(), stamp=`${_d.getFullYear()}-${String(_d.getMonth()+1).padStart(2,'0')}-${String(_d.getDate()).padStart(2,'0')}`;
+  _loadXlsx().then(X=>{
+    const wb=X.utils.book_new();
+    const ws=X.utils.aoa_to_sheet(rows); ws['!cols']=[{wch:9},{wch:8},{wch:38},{wch:22},{wch:18},{wch:20},{wch:24},{wch:16},{wch:24}];
+    X.utils.book_append_sheet(wb,ws,'Billets');
+    const wi=X.utils.aoa_to_sheet(info); wi['!cols']=[{wch:110},{wch:8}]; X.utils.book_append_sheet(wb,wi,'Consignes');
+    X.writeFile(wb,`billets-imprimeur-${ASSOCIATION_KEY}-${stamp}.xlsx`);
+    logAction('Billets',`Fichier imprimeur exporté (${tks.length} billets)`,'edit'); notify('✅ Fichier pour l\'imprimeur téléchargé');
+  }).catch(()=>{
+    const csv='\ufeff'+rows.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(';')).join('\r\n');
+    const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'})); a.download=`billets-imprimeur-${stamp}.csv`; a.click();
+    notify('✅ Fichier CSV pour l\'imprimeur téléchargé');
+  });
+}
+
+// ── Contrôle d'un billet à l'entrée ──
+function tkParse(txt){
+  txt=String(txt||'').trim();
+  let m=txt.match(/^GALA\|([^|]+)\|(\d{1,6})\|([A-Z0-9]{4,12})$/i);
+  if(m) return {assoc:m[1], n:parseInt(m[2],10), code:m[3].toUpperCase(), viaQR:true};
+  m=txt.match(/^(?:n[°o]?\s*)?0*(\d{1,6})$/i);
+  if(m) return {n:parseInt(m[1],10), viaQR:false};
+  return null;
+}
+async function tkCheckIn(txt, placeTableId){
+  const p=tkParse(txt);
+  if(!p) return {status:'bad', title:'Code non reconnu', msg:'Ce QR code n\'est pas un billet de la soirée.'};
+  if(p.viaQR && p.assoc!==ASSOCIATION_KEY) return {status:'bad', title:'Billet d\'une autre soirée', msg:'Ce billet n\'appartient pas à cette application.'};
+  const id=tkId(p.n), tk=(D.tickets||{})[id];
+  if(!tk) return {status:'bad', title:`Billet n° ${tkNum(p.n)} inconnu`, msg:'Ce numéro n\'a jamais été créé. Billet faux ou carnet supprimé ?'};
+  if(p.viaQR && p.code!==tk.code) return {status:'bad', title:'Billet falsifié ?', msg:`Le code de sécurité ne correspond pas au billet n° ${tkNum(p.n)}. Refusez l'entrée et prévenez un Responsable.`, tk};
+  if(tk.scanned) return {status:'dup', title:`Billet n° ${tkNum(tk.n)} déjà utilisé`, msg:`Scanné à ${_hm(tk.scanned)}${tk.scannedBy?' par '+(userName(tk.scannedBy.replace(/\./g,'_'))||tk.scannedBy):''}. Une seule entrée par billet.`, tk};
+  if(placeTableId){
+    if(!_tkPlace(tk, placeTableId, tk.guest)) return {status:'unplaced', title:'Table complète', msg:'Choisissez une autre table.', tk, manual:!p.viaQR};
+    logAction('Billets',`Billet ${tkNum(tk.n)} placé à l'entrée → ${tblName(tkTable(tk))}`,'edit');
+    save();   // enregistrer le placement AVANT la validation du passage
+  }
+  if(!tkTable(tk)) return {status:'unplaced', title:`Billet n° ${tkNum(tk.n)} valable, mais non placé`, msg:'Choisissez sa table pour le marquer arrivé.', tk, manual:!p.viaQR};
+  // Réservation atomique du passage : deux téléphones ne peuvent pas valider le même billet
+  const ts=Date.now(), who=_tkWho();
+  if(FIREBASE_READY && fbAuth.currentUser){
+    try{
+      const r=await fbDb.ref(FB_DATA_PATH+'/tickets/'+id+'/scanned').transaction(cur=>cur?undefined:ts);
+      if(!r.committed){ const v=r.snapshot&&r.snapshot.val(); tk.scanned=v||tk.scanned||ts;
+        return {status:'dup', title:`Billet n° ${tkNum(tk.n)} déjà utilisé`, msg:`Il vient d'être scanné à ${_hm(tk.scanned)} sur un autre appareil.`, tk}; }
+    }catch(e){ return {status:'bad', title:'Enregistrement impossible', msg:'Vérifiez la connexion, puis réessayez.'}; }
+  }
+  // Les données ont pu être rechargées depuis le serveur pendant la validation : reprendre le billet à jour
+  const tk2=D.tickets[id]; if(tk2 && tk2!==tk){ Object.assign(tk, tk2); D.tickets[id]=tk; }
+  tk.scanned=ts; tk.scannedBy=who; _tkSetArrived(tk,true);
+  const t=tkTable(tk);
+  logAction('Arrivées',`Billet ${tkNum(tk.n)} scanné : ${tk.guestKey||tk.guest} (${tblName(t)})`,'add');
+  save(); renderDashboard();
+  if(document.getElementById('accueil').classList.contains('active')) renderAccueil();
+  return {status:'ok', title:`Bienvenue ! Billet n° ${tkNum(tk.n)}`, tk, manual:!p.viaQR};
+}
+function _tkResultHTML(res, ctx){
+  const col={ok:'#48bb78',dup:'#fc8181',bad:'#fc8181',unplaced:'#ed8936'}[res.status];
+  const ico={ok:'✅',dup:'⛔',bad:'❌',unplaced:'⚠️'}[res.status];
+  const tk=res.tk, t=tk&&tkTable(tk);
+  let body='';
+  if(res.status==='ok'&&t){ const due=dueAmt(t), cfg=CATS[t.category];
+    body=`<div style="font-size:1.05rem;margin-top:.35rem"><strong>${esc(tk.guestKey||tk.guest)}</strong></div>
+      <div style="font-size:.9rem;color:${cfg.textColor};margin-top:.2rem">${cfg.emoji} Table ${tblNameH(t)}</div>
+      <div style="font-size:.85rem;margin-top:.3rem">${due>0?`<span style="color:#ed8936;font-weight:700">⚠️ Reste dû sur la table : ${eur(due)}</span> <button onclick="${ctx==='modal'?'closeScanner();':''}openModal('${t.id}')" style="margin-left:.3rem;padding:.3rem .6rem;border-radius:16px;border:1px solid rgba(237,137,54,.6);background:rgba(237,137,54,.12);color:#ed8936;cursor:pointer">💶 Encaisser</button>`:'<span style="color:#48bb78">Table réglée</span>'}</div>`; }
+  if(res.manual&&tk&&res.status!=='bad') body+=`<div style="font-size:.8rem;margin-top:.45rem;color:#e2e8f0">Saisie manuelle : vérifiez que le code imprimé sous le QR est bien <strong style="font-family:monospace;letter-spacing:1px;color:var(--accent)">${tk.code}</strong></div>`;
+  if(res.status==='unplaced'&&tk){
+    const free=Object.values(D.tables).filter(x=>x.guests.length<x.capacity), catOrd=Object.keys(CATS);
+    free.sort((a,b)=>catOrd.indexOf(a.category)-catOrd.indexOf(b.category)||a.id.localeCompare(b.id,'fr',{numeric:true}));
+    body+=`<div style="display:flex;flex-wrap:wrap;gap:.45rem;margin-top:.6rem">
+      <select id="tkPlace_${ctx}" style="flex:1;min-width:200px;padding:.45rem;border-radius:6px;background:#0f3460;border:1px solid rgba(212,175,55,.35);color:#e2e8f0;font-size:.85rem">
+        ${free.map(x=>`<option value="${x.id}">${CATS[x.category].emoji} ${tblNameH(x)} — ${x.capacity-x.guests.length} place(s)</option>`).join('')}</select>
+      <button class="btn btn-success" onclick="tkPlaceAndCheck('${tkNum(tk.n)}','${ctx}')">Placer et marquer arrivé</button></div>`; }
+  return `<div style="border:2px solid ${col};background:${col}22;border-radius:12px;padding:.9rem 1rem;margin-top:.7rem">
+    <div style="font-size:1.15rem;font-weight:700;color:${col}">${ico} ${esc(res.title)}</div>
+    ${res.msg?`<div style="font-size:.88rem;margin-top:.3rem;color:#e2e8f0">${esc(res.msg)}</div>`:''}${body}</div>`;
+}
+async function tkPlaceAndCheck(num, ctx){
+  const sel=document.getElementById('tkPlace_'+ctx); if(!sel||!sel.value) return;
+  const res=await tkCheckIn(num, sel.value); res.manual=true;
+  _tkShow(res, ctx);
+}
+function _tkShow(res, ctx){
+  const el=document.getElementById(ctx==='modal'?'scanResult':'tkInlineResult'); if(el) el.innerHTML=_tkResultHTML(res, ctx);
+  _tkBeep(res.status==='ok');
+  if(navigator.vibrate) navigator.vibrate(res.status==='ok'?80:[200,80,200]);
+  if(ctx==='modal') _scanAfterResult(res);
+}
+let _audioCtx=null;
+function _tkBeep(ok){
+  try{ _audioCtx=_audioCtx||new (window.AudioContext||window.webkitAudioContext)();
+    const tones=ok?[[880,.12]]:[[220,.18],[180,.25]]; let t0=_audioCtx.currentTime;
+    tones.forEach(([f,d])=>{ const o=_audioCtx.createOscillator(), g=_audioCtx.createGain(); o.frequency.value=f; o.type=ok?'sine':'square'; g.gain.value=.12; o.connect(g); g.connect(_audioCtx.destination); o.start(t0); o.stop(t0+d); t0+=d+.05; });
+  }catch(e){}
+}
+async function tkManualCheck(ctx){
+  if(!canWrite('gestion')){ notify('🔒 Accès insuffisant','err'); return; }
+  const inp=document.getElementById(ctx==='modal'?'scanManual':'tkManual'); const v=(inp.value||'').trim(); if(!v) return;
+  const res=await tkCheckIn(v); inp.value=''; _tkShow(res, ctx);
+}
+
+// ── Scanner (caméra du téléphone ou de l'ordinateur) ──
+let _scan={stream:null,timer:0,paused:false,det:null,busy:false,resume:0};
+async function openScanner(){
+  if(!canWrite('gestion')){ notify('🔒 Accès insuffisant','err'); return; }
+  const m=document.getElementById('scanModal'); m.style.display='flex';
+  document.getElementById('scanResult').innerHTML='';
+  const msg=document.getElementById('scanMsg'); msg.textContent='Ouverture de la caméra…';
+  try{ _audioCtx=_audioCtx||new (window.AudioContext||window.webkitAudioContext)(); _audioCtx.resume&&_audioCtx.resume(); }catch(e){}
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){ msg.textContent='Caméra non disponible sur cet appareil : tapez le numéro du billet ci-dessous.'; return; }
+  try{ _scan.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false}); }
+  catch(e){ msg.textContent='Accès à la caméra refusé. Autorisez la caméra pour ce site (réglages du navigateur), ou tapez le numéro du billet ci-dessous.'; return; }
+  const v=document.getElementById('scanVideo'); v.setAttribute('playsinline',''); v.muted=true; v.srcObject=_scan.stream;
+  try{ await v.play(); }catch(e){}
+  _scan.det=null;
+  if('BarcodeDetector' in window){ try{ const f=await BarcodeDetector.getSupportedFormats(); if(f.includes('qr_code')) _scan.det=new BarcodeDetector({formats:['qr_code']}); }catch(e){} }
+  if(!_scan.det){ try{ await _loadScript(JSQR_URL,'jsQR'); }catch(e){ msg.textContent='Lecteur de QR code indisponible (connexion ?). Tapez le numéro du billet ci-dessous.'; return; } }
+  msg.textContent='Visez le QR code du billet';
+  _scan.paused=false; clearInterval(_scan.timer); _scan.timer=setInterval(_scanTick,220);
+}
+async function _scanTick(){
+  if(_scan.paused||_scan.busy) return;
+  const v=document.getElementById('scanVideo'); if(!v||v.readyState<2||!v.videoWidth) return;
+  _scan.busy=true;
+  try{
+    let txt=null;
+    if(_scan.det){ const c=await _scan.det.detect(v); if(c&&c[0]) txt=c[0].rawValue; }
+    else{ const cv=document.getElementById('scanCanvas'), k=Math.min(1,720/v.videoWidth);
+      cv.width=Math.round(v.videoWidth*k); cv.height=Math.round(v.videoHeight*k);
+      const cx=cv.getContext('2d',{willReadFrequently:true}); cx.drawImage(v,0,0,cv.width,cv.height);
+      const img=cx.getImageData(0,0,cv.width,cv.height); const r=window.jsQR(img.data,cv.width,cv.height,{inversionAttempts:'dontInvert'}); if(r) txt=r.data; }
+    if(txt&&!_scan.paused){ _scan.paused=true; const res=await tkCheckIn(txt); _tkShow(res,'modal'); }
+  }catch(e){ console.warn('scan',e); }
+  _scan.busy=false;
+}
+function _scanAfterResult(res){
+  clearTimeout(_scan.resume);
+  const msg=document.getElementById('scanMsg');
+  if(res.status==='ok'){ msg.textContent='Billet suivant dans 2 secondes…'; _scan.resume=setTimeout(scanNext,2200); }
+  else { _scan.paused=true; msg.innerHTML='<button class="btn btn-primary" onclick="scanNext()">📷 Scanner le billet suivant</button>'; }
+}
+function scanNext(){
+  clearTimeout(_scan.resume); document.getElementById('scanResult').innerHTML='';
+  document.getElementById('scanMsg').textContent='Visez le QR code du billet'; _scan.paused=false;
+}
+function closeScanner(){
+  clearInterval(_scan.timer); clearTimeout(_scan.resume); _scan.paused=true;
+  if(_scan.stream){ _scan.stream.getTracks().forEach(t=>t.stop()); _scan.stream=null; }
+  const v=document.getElementById('scanVideo'); if(v) v.srcObject=null;
+  document.getElementById('scanModal').style.display='none';
+  if(document.getElementById('accueil').classList.contains('active')) renderAccueil();
+}
+
 function toggleArrived(id,i){
   if(!canWrite('gestion')){ notify('🔒 Accès insuffisant','err'); return; }
   const t=D.tables[id]; if(!t||i>=t.guests.length) return;
@@ -2547,7 +2991,11 @@ function _excelSheets(){
   const recP=ts.reduce((s,t)=>s+paidAmt(t),0), recV=prodRev(), depN=D.expenses.filter(e=>!e.corrected).reduce((s,e)=>s+e.amount,0);
   const ev=D.event||defaultEvent();
   const bil=[['Soirée',ev.associationName],['Date',ev.eventDate],['Lieu',ev.address],[],['Recettes des places (€)',recP],['Recettes produits (€)',recV],['Dépenses (€)',depN],['Résultat net (€)',recP+recV-depN],[],['CA potentiel places (€)',ts.reduce((s,t)=>s+t.price,0)],['Reste à encaisser (€)',ts.reduce((s,t)=>s+dueAmt(t),0)],['Invités inscrits',inv.length-1],['Invités arrivés',inv.filter(r=>r[3]==='Oui').length]];
-  return [['Bilan',bil],['Invités',inv],['Tables',tab],['Paiements',pay],['Produits',prod],['Dépenses',dep]];
+  const bil2=[['N° billet','Carnet','Confié à','Table','Invité','Entrée','Heure','Contrôlé par']];
+  tkList().forEach(tk=>{const t=tkTable(tk); bil2.push([tkNum(tk.n),tk.book,tk.holder||'',t?tblName(t):'',tk.guestKey||tk.guest||'',tk.scanned?'Oui':'Non',tk.scanned?new Date(tk.scanned).toLocaleString('fr-FR'):'',tk.scannedBy?(userName(tk.scannedBy.replace(/\./g,'_'))||tk.scannedBy):'']);});
+  const out=[['Bilan',bil],['Invités',inv],['Tables',tab],['Paiements',pay],['Produits',prod],['Dépenses',dep]];
+  if(bil2.length>1) out.push(['Billets',bil2]);
+  return out;
 }
 function exportExcel(){
   const sheets=_excelSheets(), _d=new Date(), stamp=`${_d.getFullYear()}-${String(_d.getMonth()+1).padStart(2,'0')}-${String(_d.getDate()).padStart(2,'0')}`;
@@ -2757,7 +3205,7 @@ function _doReset() {
     localStorage.removeItem(LS_KEY);
     const savedEvent = D.event || defaultEvent(); // conserver les infos événement
     const savedNames = D.userNames || {};          // conserver les noms des comptes
-    D = {event:savedEvent, config:defaultConfig(), tables:{}, products:{}, sales:[], expenses:[], userNames:savedNames};
+    D = {event:savedEvent, config:defaultConfig(), tables:{}, products:{}, sales:[], expenses:[], userNames:savedNames, tickets:{}};
     D.tables = mkTables(D.config); D.products = mkProducts();
     renderHeader();
     try { localStorage.setItem(LS_KEY, JSON.stringify(D)); } catch(e) {}
