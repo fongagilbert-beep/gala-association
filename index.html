@@ -517,6 +517,13 @@ body.is-authenticated #roleLoginBtns{display:none!important;}
       <button class="btn" onclick="tkPrint('all')" style="background:rgba(255,255,255,.08);color:var(--text)">🖨️ Imprimer tous les carnets</button>
       <button class="btn" onclick="tkExportPrinter()" style="background:rgba(255,255,255,.08);color:var(--text)">📤 Fichier pour l'imprimeur</button>
     </div>
+    <div style="display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;margin-top:.9rem;padding:.7rem .8rem;border:1px dashed rgba(212,175,55,.4);border-radius:10px;background:rgba(212,175,55,.05)">
+      <strong style="font-size:.85rem;color:var(--accent)">🖼️ Image du sponsor :</strong>
+      <div id="tkSponsorPrev" style="font-size:.8rem;color:#94a3b8"></div>
+      <label class="btn btn-ghost btn-sm" style="cursor:pointer">📁 Choisir une image<input type="file" accept="image/*" onchange="tkSponsorPick(this)" style="display:none"></label>
+      <button id="tkSponsorDel" class="btn btn-ghost btn-sm" onclick="tkSponsorRemove()" style="display:none">✕ Retirer</button>
+      <span style="font-size:.72rem;color:#94a3b8;flex-basis:100%">Imprimée sur chaque billet, entre le texte et le QR code (logo ou bandeau, plutôt en largeur). Pour un imprimeur, envoyez-lui l'image directement.</span>
+    </div>
     <div style="display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin-top:.9rem;padding:.7rem .8rem;border:1px dashed rgba(212,175,55,.4);border-radius:10px;background:rgba(212,175,55,.05)">
       <strong style="font-size:.85rem;color:var(--accent)">Placer par lot :</strong>
       <span style="font-size:.85rem">billets du n°</span>
@@ -998,7 +1005,7 @@ function _diffPaths() {
   const base = _lastSynced || {};
   const upd = {};
   // Nœuds simples : comparés en bloc
-  for (const k of ['event', 'config', 'defaultDrinks', 'expenses']) {
+  for (const k of ['event', 'config', 'defaultDrinks', 'expenses', 'ticketDesign']) {
     if (!_same(D[k], base[k])) upd[k] = _clone(D[k]);
   }
   // Nœuds par élément : une table / un produit à la fois
@@ -1075,6 +1082,7 @@ function applyRemoteData(p) {
     cleanupExcessGuests();
   }
   if(p.defaultDrinks) D.defaultDrinks = p.defaultDrinks;
+  D.ticketDesign = (p.ticketDesign && typeof p.ticketDesign === 'object') ? p.ticketDesign : (D.ticketDesign || {});
   D.tickets = (p.tickets && typeof p.tickets === 'object') ? p.tickets : (D.tickets || {});
   D.userNames = (p.userNames && typeof p.userNames === 'object') ? p.userNames : (D.userNames || {});
   if(p.products) D.products = p.products;
@@ -1955,6 +1963,30 @@ function tkAssign(id){
   logAction('Billets',`Billet ${tkNum(tk.n)} → ${t?tblName(t):'non placé'}${nm?' ('+nm+')':''}`,'edit');
   save(); renderBillets();
 }
+function tkSponsorPick(inp){
+  if(!canWrite('gestion')){ notify('🔒 Accès insuffisant','err'); inp.value=''; return; }
+  const f=inp.files&&inp.files[0]; inp.value=''; if(!f) return;
+  if(!/^image\//.test(f.type)){ notify('Choisissez un fichier image (JPG, PNG…)','err'); return; }
+  const rd=new FileReader();
+  rd.onload=()=>{ const img=new Image();
+    img.onload=()=>{
+      // Réduction (max 900 × 450 px) pour garder la base légère ; fond blanc pour les PNG transparents
+      const k=Math.min(1,900/img.width,450/img.height), w=Math.max(1,Math.round(img.width*k)), h=Math.max(1,Math.round(img.height*k));
+      const c=document.createElement('canvas'); c.width=w; c.height=h; const x=c.getContext('2d');
+      x.fillStyle='#fff'; x.fillRect(0,0,w,h); x.drawImage(img,0,0,w,h);
+      if(!D.ticketDesign) D.ticketDesign={};
+      D.ticketDesign.sponsorImg=c.toDataURL('image/jpeg',.85);
+      logAction('Billets','Image du sponsor ajoutée','edit'); save(); renderBillets(); notify('✅ Image du sponsor enregistrée');
+    };
+    img.onerror=()=>notify('Image illisible','err'); img.src=rd.result; };
+  rd.readAsDataURL(f);
+}
+function tkSponsorRemove(){
+  if(!canWrite('gestion')){ notify('🔒 Accès insuffisant','err'); return; }
+  if(!confirm('Retirer l\'image du sponsor des billets ?')) return;
+  if(D.ticketDesign) delete D.ticketDesign.sponsorImg;
+  logAction('Billets','Image du sponsor retirée','remove'); save(); renderBillets();
+}
 function tkLotPrefill(a,b){
   document.getElementById('tkLotFrom').value=a; document.getElementById('tkLotTo').value=b;
   const s=document.getElementById('tkLotTable'); s.scrollIntoView({behavior:'smooth',block:'center'}); s.focus();
@@ -1997,6 +2029,9 @@ function renderBillets(){
     <div class="stat-card"><div class="value">${placed}</div><div class="label">Placés à une table</div></div>
     <div class="stat-card"><div class="value">${tks.length-placed}</div><div class="label">Non placés</div></div>
     <div class="stat-card"><div class="value">${sc}</div><div class="label">Scannés à l'entrée</div></div>`;
+  const sp=(D.ticketDesign||{}).sponsorImg, pv=document.getElementById('tkSponsorPrev');
+  if(pv){ pv.innerHTML=sp?`<img src="${sp}" alt="Sponsor" style="height:42px;max-width:180px;object-fit:contain;background:#fff;border-radius:4px;padding:2px;vertical-align:middle">`:'Aucune image';
+    document.getElementById('tkSponsorDel').style.display=sp?'':'none'; }
   const lotSel=document.getElementById('tkLotTable');
   if(lotSel){ const keep=lotSel.value, co=Object.keys(CATS);
     lotSel.innerHTML='<option value="">— retirer de leur table —</option>'+Object.values(D.tables).sort((a,b)=>co.indexOf(a.category)-co.indexOf(b.category)||a.id.localeCompare(b.id,'fr',{numeric:true}))
@@ -2039,7 +2074,7 @@ async function tkPrint(book){
   if(!w){ notify('Autorisez l\'ouverture des fenêtres pour imprimer','err'); return; }
   w.document.write('<p style="font-family:sans-serif;padding:2rem">Préparation des billets…</p>');
   let QR; try{ QR=await _loadScript(QRGEN_URL,'qrcode'); }catch(e){ w.document.body.innerHTML='<p style="font-family:sans-serif;padding:2rem">Impossible de charger le générateur de QR code. Vérifiez la connexion Internet.</p>'; return; }
-  const ev=D.event||defaultEvent();
+  const ev=D.event||defaultEvent(), spImg=(D.ticketDesign||{}).sponsorImg||'';
   const svg=tk=>{ const q=QR(0,'M'); q.addData(tkPayload(tk)); q.make(); return q.createSvgTag({cellSize:4,margin:8,scalable:true}); };
   const books={}; tks.forEach(t=>(books[t.book]=books[t.book]||[]).push(t));
   const pages=Object.entries(books).map(([b,list])=>`<section class="page">
@@ -2056,6 +2091,7 @@ async function tkPrint(book){
           <div class="bn">BILLET N° ${tkNum(tk.n)}</div>
           <div class="ei">Entrée : 1 personne${t?' · Table '+esc(tblName(t)):''}${tk.guest?' · '+esc(tk.guest):''}</div>
           <div class="nt">Présentez ce billet à l'entrée. Valable pour un seul passage.</div></div>
+          ${spImg?`<div class="sp"><img src="${spImg}" alt="Sponsor"></div>`:''}
           <div class="qr">${svg(tk)}<div class="cd">${tk.code}</div></div></div>
       </div>`; }).join('')}
   </section>`).join('');
@@ -2074,7 +2110,8 @@ async function tkPrint(book){
     .bt{flex:1;min-width:0}.an{font-size:13pt;font-weight:700;letter-spacing:1px;color:#8a6d1a;text-transform:uppercase}
     .ei{font-size:8.5pt;color:#333;margin-top:.6mm}.bn{font-size:15pt;font-weight:700;margin-top:1mm;letter-spacing:1px}
     .nt{font-size:7pt;color:#777;margin-top:.8mm}
-    .qr{width:23mm;text-align:center}.qr svg{width:21mm;height:21mm;display:block;margin:0 auto}.cd{font-size:6.5pt;letter-spacing:1px;color:#555;font-family:monospace}
+    .sp{width:44mm;height:21mm;margin:0 3mm;display:flex;align-items:center;justify-content:center}.sp img{max-width:100%;max-height:100%;object-fit:contain}
+    .qr{width:23mm;text-align:center;background:#fff;padding:0 1mm}.qr svg{width:21mm;height:21mm;display:block;margin:0 auto}.cd{font-size:6.5pt;letter-spacing:1px;color:#555;font-family:monospace}
     @media print{.bar{display:none}.bi{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
   </style></head><body><div class="bar"><button onclick="print()">🖨️ Imprimer</button> &nbsp; Format A4 · un carnet de 10 billets par page · découper le long des pointillés</div>${pages}</body></html>`);
   w.document.close();
@@ -3205,7 +3242,8 @@ function _doReset() {
     localStorage.removeItem(LS_KEY);
     const savedEvent = D.event || defaultEvent(); // conserver les infos événement
     const savedNames = D.userNames || {};          // conserver les noms des comptes
-    D = {event:savedEvent, config:defaultConfig(), tables:{}, products:{}, sales:[], expenses:[], userNames:savedNames, tickets:{}};
+    const savedDesign = D.ticketDesign || {};      // conserver l'image du sponsor
+    D = {event:savedEvent, config:defaultConfig(), tables:{}, products:{}, sales:[], expenses:[], userNames:savedNames, tickets:{}, ticketDesign:savedDesign};
     D.tables = mkTables(D.config); D.products = mkProducts();
     renderHeader();
     try { localStorage.setItem(LS_KEY, JSON.stringify(D)); } catch(e) {}
