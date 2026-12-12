@@ -511,7 +511,9 @@ body.is-authenticated #roleLoginBtns{display:none!important;}
     <div style="display:flex;flex-wrap:wrap;gap:.55rem;align-items:center">
       <span style="font-size:.85rem">Créer</span>
       <input id="tkBooksN" type="number" min="1" max="50" value="1" style="width:70px;background:rgba(255,255,255,.06);border:1px solid rgba(212,175,55,.3);border-radius:8px;padding:.5rem;color:var(--text);font-size:.85rem">
-      <span style="font-size:.85rem">carnet(s) de 10 billets</span>
+      <span style="font-size:.85rem">carnet(s) de 10 billets à</span>
+      <input id="tkBooksPrice" type="number" min="0" step="1" placeholder="auto" title="Laissez vide : le billet prendra le prix de la place de sa table" style="width:90px;background:rgba(255,255,255,.06);border:1px solid rgba(212,175,55,.3);border-radius:8px;padding:.5rem;color:var(--text);font-size:.85rem">
+      <span style="font-size:.85rem">€ le billet</span>
       <button class="btn btn-primary" onclick="tkCreateBooks()">➕ Créer</button>
       <span style="flex:1"></span>
       <button class="btn" onclick="tkPrint('all')" style="background:rgba(255,255,255,.08);color:var(--text)">🖨️ Imprimer tous les carnets</button>
@@ -534,7 +536,8 @@ body.is-authenticated #roleLoginBtns{display:none!important;}
       <select id="tkLotTable" style="min-width:200px;padding:.45rem;border-radius:8px;background:#0f3460;border:1px solid rgba(212,175,55,.3);color:#e2e8f0;font-size:.82rem"></select>
       <button class="btn btn-primary" onclick="tkAssignLot()">Placer</button>
     </div>
-    <p style="font-size:.74rem;color:#94a3b8;margin-top:.7rem">Ouvrez un carnet (▸) pour placer chaque billet à une table et noter le nom de l'invité : il est alors inscrit à la table. Un billet non placé pourra aussi être placé au moment du scan.</p>
+    <p style="font-size:.74rem;color:#94a3b8;margin-top:.7rem">💶 Prix du billet automatique : dès qu'un billet est placé à une table, il prend le prix d'une place de cette table (prix de la table ÷ nombre de places, réglés dans Configuration). Un prix saisi dans la case « Prix » d'un carnet le remplace ; videz la case pour revenir au calcul automatique.</p>
+    <p style="font-size:.74rem;color:#94a3b8;margin-top:.4rem">Ouvrez un carnet (▸) pour placer chaque billet à une table et noter le nom de l'invité : il est alors inscrit à la table. Un billet non placé pourra aussi être placé au moment du scan.</p>
   </div>
   <div id="tkBooksList"></div>
 </div>
@@ -1881,6 +1884,10 @@ const tkId  = n => 'b' + String(n).padStart(4,'0');
 const tkNum = n => String(n).padStart(4,'0');
 const tkList = () => Object.values(D.tickets||{}).filter(t=>t&&t.n).sort((a,b)=>a.n-b.n);
 const tkTable = tk => (tk && tk.table && D.tables[tk.table]) ? D.tables[tk.table] : null;
+// Prix d'une place = prix de la table ÷ nombre de places ; un prix saisi sur le carnet est prioritaire
+const seatPrice = t => t ? Math.round((Number(t.price)||0) / Math.max(1, Number(t.capacity)||1) * 100) / 100 : 0;
+const tkPrice = tk => (Number(tk.price) > 0) ? Number(tk.price) : seatPrice(tkTable(tk));
+const tkPriceTxt = tk => { const v = tkPrice(tk); return v ? (Number.isInteger(v) ? eur(v) : v.toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2}) + ' €') : ''; };
 const tkPayload = tk => `GALA|${ASSOCIATION_KEY}|${tkNum(tk.n)}|${tk.code}`;
 const _tkWho = () => (FIREBASE_READY && fbAuth.currentUser) ? fbAuth.currentUser.email : 'local';
 const _hm = ts => new Date(ts).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
@@ -1926,14 +1933,15 @@ function tkCreateBooks(){
   if(!canWrite('gestion')){ notify('🔒 Accès insuffisant','err'); return; }
   const k=parseInt(document.getElementById('tkBooksN').value,10);
   if(!(k>=1&&k<=50)){ notify('Entre 1 et 50 carnets à la fois','err'); return; }
+  const price=Math.max(0,Number(document.getElementById('tkBooksPrice').value)||0);
   if(!D.tickets) D.tickets={};
   const max=tkList().reduce((m,t)=>Math.max(m,t.n),0);
   const start=Math.ceil(max/TK_PER_BOOK)*TK_PER_BOOK;   // un carnet commence toujours à 1, 11, 21…
   for(let i=1;i<=k*TK_PER_BOOK;i++){
     const n=start+i;
-    D.tickets[tkId(n)]={n, book:Math.ceil(n/TK_PER_BOOK), code:_tkSecret(), table:'', guest:'', guestKey:'', added:false, holder:'', scanned:0, scannedBy:''};
+    D.tickets[tkId(n)]={n, book:Math.ceil(n/TK_PER_BOOK), code:_tkSecret(), price, table:'', guest:'', guestKey:'', added:false, holder:'', scanned:0, scannedBy:''};
   }
-  logAction('Billets',`${k} carnet(s) créé(s) : billets ${tkNum(start+1)} à ${tkNum(start+k*TK_PER_BOOK)}`,'add');
+  logAction('Billets',`${k} carnet(s) créé(s) : billets ${tkNum(start+1)} à ${tkNum(start+k*TK_PER_BOOK)}${price?' à '+eur(price):''}`,'add');
   save(); renderBillets();
   notify(`✅ ${k} carnet(s) créé(s) : n° ${tkNum(start+1)} à ${tkNum(start+k*TK_PER_BOOK)}`);
 }
@@ -1944,6 +1952,12 @@ function tkDeleteBook(b){
   if(!confirm(`Supprimer le carnet n°${b} (billets ${tkNum(tks[0].n)} à ${tkNum(tks[tks.length-1].n)}) ? Les billets imprimés ne seront plus valables.`)) return;
   tks.forEach(tk=>{ _tkUnplace(tk); delete D.tickets[tkId(tk.n)]; });
   logAction('Billets',`Carnet n°${b} supprimé`,'remove'); save(); renderBillets();
+}
+function tkSetPrice(b){
+  if(!canWrite('gestion')){ notify('🔒 Accès insuffisant','err'); renderBillets(); return; }
+  const v=Math.max(0,Number(document.getElementById('tkP_'+b).value)||0);
+  tkList().filter(t=>t.book===b).forEach(tk=>tk.price=v);
+  logAction('Billets',`Carnet n°${b} : prix du billet ${v?eur(v):'automatique (prix de la place)'}`,'edit'); save(); renderBillets(); notify(v?'✅ Prix enregistré':'✅ Prix automatique : prix de la place de chaque table');
 }
 function tkSetHolder(b){
   if(!canWrite('gestion')){ notify('🔒 Accès insuffisant','err'); return; }
@@ -2035,7 +2049,7 @@ function renderBillets(){
   const lotSel=document.getElementById('tkLotTable');
   if(lotSel){ const keep=lotSel.value, co=Object.keys(CATS);
     lotSel.innerHTML='<option value="">— retirer de leur table —</option>'+Object.values(D.tables).sort((a,b)=>co.indexOf(a.category)-co.indexOf(b.category)||a.id.localeCompare(b.id,'fr',{numeric:true}))
-      .map(t=>`<option value="${t.id}">${CATS[t.category].emoji} ${tblNameH(t)} — ${t.capacity-t.guests.length} place(s) libre(s)</option>`).join('');
+      .map(t=>`<option value="${t.id}">${CATS[t.category].emoji} ${tblNameH(t)} — ${t.capacity-t.guests.length} place(s) libre(s) — ${eur(seatPrice(t))} la place</option>`).join('');
     if([...lotSel.options].some(o=>o.value===keep)) lotSel.value=keep; }
   if(!tks.length){ box.innerHTML='<div class="card"><p style="color:#94a3b8;font-size:.85rem;text-align:center">Aucun carnet pour l\'instant. Créez-en ci-dessus.</p></div>'; return; }
   const catOrd=Object.keys(CATS), tabs=Object.values(D.tables).sort((a,b)=>catOrd.indexOf(a.category)-catOrd.indexOf(b.category)||a.id.localeCompare(b.id,'fr',{numeric:true}));
@@ -2049,6 +2063,7 @@ function renderBillets(){
         <td style="font-weight:700;color:var(--accent);white-space:nowrap">${tkNum(tk.n)}</td>
         <td><select id="tkT_${id}" onchange="tkAssign('${id}')" style="width:100%;min-width:160px;padding:.35rem;border-radius:6px;background:#0f3460;border:1px solid rgba(212,175,55,.3);color:#e2e8f0;font-size:.78rem">${opts}</select></td>
         <td><input id="tkN_${id}" value="${esc(tk.guest||'')}" placeholder="Nom de l'invité (facultatif)" onchange="tkAssign('${id}')" style="width:100%;min-width:140px;padding:.35rem .5rem;border-radius:6px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.15);color:#e2e8f0;font-size:.78rem"></td>
+        <td style="white-space:nowrap;font-size:.8rem;padding-right:1rem">${tkPrice(tk)?`${esc(tkPriceTxt(tk))}${Number(tk.price)>0?'':' <span style="color:#64748b;font-size:.68rem">auto</span>'}`:'<span style="color:#64748b">—</span>'}</td>
         <td style="white-space:nowrap;font-size:.76rem">${tk.scanned?`<span style="color:#48bb78">✅ ${_hm(tk.scanned)}</span> <button onclick="tkUnscan('${id}')" title="Annuler le passage" style="background:none;border:none;color:#64748b;cursor:pointer">↩︎</button>`:'<span style="color:#94a3b8">—</span>'}</td>
       </tr>`; }).join('');
     const open=_tkOpenBooks.has(b);
@@ -2057,12 +2072,13 @@ function renderBillets(){
         <button onclick="_tkOpenBooks.${open?'delete':'add'}(${b});renderBillets()" style="background:none;border:none;color:var(--accent);font-weight:700;font-size:1rem;cursor:pointer">${open?'▾':'▸'} 📒 Carnet n°${b}</button>
         <span style="font-size:.78rem;color:#94a3b8">billets ${tkNum(list[0].n)} à ${tkNum(list[list.length-1].n)} · ${nP}/${list.length} placés · ${nS} scannés</span>
         <span style="flex:1"></span>
+        <label style="font-size:.78rem;color:#94a3b8;white-space:nowrap">Prix <input id="tkP_${b}" type="number" min="0" step="1" value="${Number(list[0].price)>0?list[0].price:''}" placeholder="auto" title="Vide = prix de la place de la table du billet" onchange="tkSetPrice(${b})" style="width:75px;padding:.35rem .4rem;border-radius:6px;background:rgba(255,255,255,.06);border:1px solid rgba(212,175,55,.3);color:#e2e8f0;font-size:.8rem"> €</label>
         <input id="tkH_${b}" value="${esc(holder)}" placeholder="Confié à…" onchange="tkSetHolder(${b})" style="width:170px;padding:.35rem .5rem;border-radius:6px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.15);color:#e2e8f0;font-size:.78rem">
         <button class="btn btn-ghost btn-sm" onclick="tkLotPrefill(${list[0].n},${list[list.length-1].n})" title="Placer tout ce carnet à une même table">📍 Tout le carnet</button>
         <button class="btn btn-primary btn-sm" onclick="tkPrint(${b})">🖨️ Imprimer</button>
         <button onclick="tkDeleteBook(${b})" title="Supprimer ce carnet" style="background:none;border:none;color:#64748b;cursor:pointer">✕</button>
       </div>
-      ${open?`<div style="overflow-x:auto;margin-top:.7rem"><table><thead><tr><th>N°</th><th>Table</th><th>Invité</th><th>Entrée</th></tr></thead><tbody>${rows}</tbody></table></div>`:''}
+      ${open?`<div style="overflow-x:auto;margin-top:.7rem"><table><thead><tr><th>N°</th><th>Table</th><th>Invité</th><th>Prix</th><th>Entrée</th></tr></thead><tbody>${rows}</tbody></table></div>`:''}
     </div>`; }).join('');
 }
 
@@ -2084,11 +2100,11 @@ async function tkPrint(book){
         <div class="st"><div class="sn">N° ${tkNum(tk.n)}</div>
           <div class="sl">Nom : <span>${esc(tk.guest||'')}</span></div>
           <div class="sl">Table : <span>${t?esc(tblName(t)):''}</span></div>
-          <div class="sl">Payé : ☐</div></div>
+          <div class="sl">Payé : ☐${tkPrice(tk)?` <span>${esc(tkPriceTxt(tk))}</span>`:''}</div></div>
         <div class="bi"><div class="bt">
           <div class="an">${esc(ev.associationName)}</div>
           <div class="ei">Soirée de Gala · ${esc(ev.eventDate)} · ${esc(ev.address)}</div>
-          <div class="bn">BILLET N° ${tkNum(tk.n)}</div>
+          <div class="bn">BILLET N° ${tkNum(tk.n)}${tkPrice(tk)?`<span class="pr">${esc(tkPriceTxt(tk))}</span>`:''}</div>
           <div class="ei">Entrée : 1 personne${t?' · Table '+esc(tblName(t)):''}${tk.guest?' · '+esc(tk.guest):''}</div>
           <div class="nt">Présentez ce billet à l'entrée. Valable pour un seul passage.</div></div>
           ${spImg?`<div class="sp"><img src="${spImg}" alt="Sponsor"></div>`:''}
@@ -2109,7 +2125,7 @@ async function tkPrint(book){
     .bi{flex:1;display:flex;align-items:center;padding:1.5mm 3mm;background:linear-gradient(90deg,#fff 0,#fdf8e8 100%)}
     .bt{flex:1;min-width:0}.an{font-size:13pt;font-weight:700;letter-spacing:1px;color:#8a6d1a;text-transform:uppercase}
     .ei{font-size:8.5pt;color:#333;margin-top:.6mm}.bn{font-size:15pt;font-weight:700;margin-top:1mm;letter-spacing:1px}
-    .nt{font-size:7pt;color:#777;margin-top:.8mm}
+    .nt{font-size:7pt;color:#777;margin-top:.8mm}.pr{margin-left:14mm;color:#8a6d1a;white-space:nowrap}
     .sp{width:44mm;height:21mm;margin:0 3mm;display:flex;align-items:center;justify-content:center}.sp img{max-width:100%;max-height:100%;object-fit:contain}
     .qr{width:23mm;text-align:center;background:#fff;padding:0 1mm}.qr svg{width:21mm;height:21mm;display:block;margin:0 auto}.cd{font-size:6.5pt;letter-spacing:1px;color:#555;font-family:monospace}
     @media print{.bar{display:none}.bi{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
@@ -2122,11 +2138,11 @@ async function tkPrint(book){
 function tkExportPrinter(){
   const tks=tkList(); if(!tks.length){ notify('Créez d\'abord des carnets','err'); return; }
   const ev=D.event||defaultEvent();
-  const rows=[['Numéro','Carnet','Contenu du QR code (à encoder tel quel)','Code de contrôle (à imprimer sous le QR)','Table','Invité','Association','Date','Lieu']];
-  tks.forEach(tk=>{ const t=tkTable(tk); rows.push([tkNum(tk.n),tk.book,tkPayload(tk),tk.code,t?tblName(t):'',tk.guest||'',ev.associationName,ev.eventDate,ev.address]); });
+  const rows=[['Numéro','Carnet','Contenu du QR code (à encoder tel quel)','Code de contrôle (à imprimer sous le QR)','Prix du billet (€)','Table','Invité','Association','Date','Lieu']];
+  tks.forEach(tk=>{ const t=tkTable(tk); rows.push([tkNum(tk.n),tk.book,tkPayload(tk),tk.code,tkPrice(tk)||'',t?tblName(t):'',tk.guest||'',ev.associationName,ev.eventDate,ev.address]); });
   const info=[['Consignes pour l\'imprimeur'],[],
     ['1. Encoder dans chaque QR code le texte de la colonne « Contenu du QR code », exactement, sans rien ajouter (pas d\'adresse web).'],
-    ['2. Imprimer sous chaque QR code le « Code de contrôle » et, en gros, le numéro du billet ; imprimer aussi la « Table » et l\'« Invité » quand ils sont renseignés.'],
+    ['2. Imprimer sous chaque QR code le « Code de contrôle » et, en gros, le numéro du billet ; imprimer aussi le « Prix du billet », la « Table » et l\'« Invité » quand ils sont renseignés.'],
     ['3. QR code d\'au moins 2 cm de côté, en noir sur fond blanc, avec une marge blanche autour.'],
     ['4. Carnets de 10 billets numérotés dans l\'ordre, souche numérotée à conserver.'],
     ['5. Ne pas générer d\'autres QR codes : seuls ceux de ce fichier sont reconnus à l\'entrée.'],
@@ -2134,7 +2150,7 @@ function tkExportPrinter(){
   const _d=new Date(), stamp=`${_d.getFullYear()}-${String(_d.getMonth()+1).padStart(2,'0')}-${String(_d.getDate()).padStart(2,'0')}`;
   _loadXlsx().then(X=>{
     const wb=X.utils.book_new();
-    const ws=X.utils.aoa_to_sheet(rows); ws['!cols']=[{wch:9},{wch:8},{wch:38},{wch:22},{wch:18},{wch:20},{wch:24},{wch:16},{wch:24}];
+    const ws=X.utils.aoa_to_sheet(rows); ws['!cols']=[{wch:9},{wch:8},{wch:38},{wch:22},{wch:14},{wch:18},{wch:20},{wch:24},{wch:16},{wch:24}];
     X.utils.book_append_sheet(wb,ws,'Billets');
     const wi=X.utils.aoa_to_sheet(info); wi['!cols']=[{wch:110},{wch:8}]; X.utils.book_append_sheet(wb,wi,'Consignes');
     X.writeFile(wb,`billets-imprimeur-${ASSOCIATION_KEY}-${stamp}.xlsx`);
@@ -3028,8 +3044,8 @@ function _excelSheets(){
   const recP=ts.reduce((s,t)=>s+paidAmt(t),0), recV=prodRev(), depN=D.expenses.filter(e=>!e.corrected).reduce((s,e)=>s+e.amount,0);
   const ev=D.event||defaultEvent();
   const bil=[['Soirée',ev.associationName],['Date',ev.eventDate],['Lieu',ev.address],[],['Recettes des places (€)',recP],['Recettes produits (€)',recV],['Dépenses (€)',depN],['Résultat net (€)',recP+recV-depN],[],['CA potentiel places (€)',ts.reduce((s,t)=>s+t.price,0)],['Reste à encaisser (€)',ts.reduce((s,t)=>s+dueAmt(t),0)],['Invités inscrits',inv.length-1],['Invités arrivés',inv.filter(r=>r[3]==='Oui').length]];
-  const bil2=[['N° billet','Carnet','Confié à','Table','Invité','Entrée','Heure','Contrôlé par']];
-  tkList().forEach(tk=>{const t=tkTable(tk); bil2.push([tkNum(tk.n),tk.book,tk.holder||'',t?tblName(t):'',tk.guestKey||tk.guest||'',tk.scanned?'Oui':'Non',tk.scanned?new Date(tk.scanned).toLocaleString('fr-FR'):'',tk.scannedBy?(userName(tk.scannedBy.replace(/\./g,'_'))||tk.scannedBy):'']);});
+  const bil2=[['N° billet','Carnet','Prix (€)','Confié à','Table','Invité','Entrée','Heure','Contrôlé par']];
+  tkList().forEach(tk=>{const t=tkTable(tk); bil2.push([tkNum(tk.n),tk.book,tkPrice(tk)||0,tk.holder||'',t?tblName(t):'',tk.guestKey||tk.guest||'',tk.scanned?'Oui':'Non',tk.scanned?new Date(tk.scanned).toLocaleString('fr-FR'):'',tk.scannedBy?(userName(tk.scannedBy.replace(/\./g,'_'))||tk.scannedBy):'']);});
   const out=[['Bilan',bil],['Invités',inv],['Tables',tab],['Paiements',pay],['Produits',prod],['Dépenses',dep]];
   if(bil2.length>1) out.push(['Billets',bil2]);
   return out;
