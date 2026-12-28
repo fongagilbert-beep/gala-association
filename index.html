@@ -226,8 +226,8 @@ body.is-authenticated #roleLoginBtns{display:none!important;}
     <div id="loginRoleBadge" style="display:inline-flex;align-items:center;gap:.4rem;margin:.5rem 0 .9rem;padding:.35rem 1rem;border-radius:20px;font-size:.82rem;font-weight:600;background:rgba(0,0,0,.3);border:1px solid rgba(255,255,255,.1);color:#94a3b8">
       🔐 Sélectionnez un rôle
     </div>
-    <input type="email" class="login-input" id="loginEmail" placeholder="Adresse e-mail" autocomplete="email">
-    <input type="password" class="login-input" id="loginPassword" placeholder="Mot de passe" autocomplete="current-password" onkeypress="if(event.key==='Enter')login()">
+    <input type="email" class="login-input" id="loginEmail" placeholder="Adresse e-mail" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="email">
+    <input type="password" class="login-input" id="loginPassword" placeholder="Mot de passe" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" onkeypress="if(event.key==='Enter')login()">
     <button class="login-btn" onclick="login()">Se connecter</button>
     <div id="loginError"></div>
     <div style="display:flex;justify-content:space-between;gap:.5rem;margin-top:.8rem">
@@ -1104,38 +1104,49 @@ function applyRemoteData(p) {
 // ── LOGIN / LOGOUT ──
 function login() {
   if (!FIREBASE_READY) { notify('⚠️ Firebase non configuré — mode local actif'); hideLogin(); return; }
-  const email = document.getElementById('loginEmail').value.trim();
-  const pass  = document.getElementById('loginPassword').value;
+  // E-mail en minuscules, sans espaces : les téléphones ajoutent souvent une majuscule au début
+  const email = document.getElementById('loginEmail').value.replace(/\s+/g,'').toLowerCase();
+  document.getElementById('loginEmail').value = email;
+  const raw   = document.getElementById('loginPassword').value;
   const errEl = document.getElementById('loginError');
+  if (!email || !raw) { errEl.textContent = 'Saisissez votre e-mail et votre mot de passe.'; return; }
   errEl.textContent = 'Connexion en cours…';
-  fbAuth.signInWithEmailAndPassword(email, pass)
+  // Un mot de passe copié depuis un SMS ou WhatsApp emporte souvent un espace : on réessaie sans
+  const tryLogin = p => fbAuth.signInWithEmailAndPassword(email, p);
+  tryLogin(raw)
+    .catch(e => (raw.trim() !== raw && ['auth/wrong-password','auth/invalid-credential','auth/invalid-login-credentials'].includes(e.code)) ? tryLogin(raw.trim()) : Promise.reject(e))
     .then(cred => {
       errEl.textContent = '';
-      // Vérifier que le rôle correspond au bouton cliqué
-      if (_targetRole && email !== SUPER_ADMIN_EMAIL) {
+      // Le rôle vient de la base : une erreur de carte n'empêche plus d'entrer
+      if (email !== SUPER_ADMIN_EMAIL) {
         fbDb.ref(FB_ROLES_PATH + '/' + email.replace(/\./g,'_')).once('value', snap => {
           const assignedRole = snap.val();
-          if (assignedRole !== _targetRole) {
+          if (!assignedRole) {
             fbAuth.signOut();
-            errEl.textContent = '❌ Ce compte n\'est pas enregistré comme ' + (ROLES[_targetRole]?.label || _targetRole) + '.';
+            errEl.textContent = '❌ Aucun rôle n\'est attribué à ce compte. Contactez le Super Admin.';
+          } else if (_targetRole && assignedRole !== _targetRole) {
+            notify('ℹ️ Votre compte est enregistré comme ' + (ROLES[assignedRole]?.label || assignedRole) + ' : vous êtes connecté avec ce rôle.');
           }
-        });
+        }, () => {});
       }
     })
     .catch(e => {
       const msgs = {
         'auth/user-not-found':     'Utilisateur inconnu.',
         'auth/wrong-password':     'Mot de passe incorrect.',
-        'auth/invalid-credential': 'Email ou mot de passe incorrect.',
+        'auth/invalid-credential': 'Email ou mot de passe incorrect. Vérifiez l\'adresse, puis le mot de passe (majuscules comprises).',
+        'auth/invalid-login-credentials': 'Email ou mot de passe incorrect. Vérifiez l\'adresse, puis le mot de passe (majuscules comprises).',
+        'auth/user-disabled':      'Ce compte a été désactivé. Contactez le Super Admin.',
+        'auth/network-request-failed': 'Pas de connexion Internet. Vérifiez le réseau et réessayez.',
         'auth/invalid-email':      'Adresse e-mail invalide.',
         'auth/too-many-requests':  'Trop de tentatives. Réessayez plus tard.'
       };
-      errEl.textContent = msgs[e.code] || 'Erreur de connexion.';
+      errEl.textContent = msgs[e.code] || ('Erreur de connexion (' + (e.code || 'inconnue') + ').');
     });
 }
 
 function forgotPassword() {
-  const email = document.getElementById('loginEmail').value.trim();
+  const email = document.getElementById('loginEmail').value.replace(/\s+/g,'').toLowerCase();
   const errEl = document.getElementById('loginError');
   if (!email) { errEl.textContent = 'Saisissez d\'abord votre adresse e-mail ci-dessus.'; return; }
   if (!FIREBASE_READY) return;
@@ -3479,7 +3490,7 @@ function assignRole() {
   const name     = document.getElementById('roleName').value.trim().replace(/\s+/g,' ');
   const email    = document.getElementById('roleEmail').value.trim().toLowerCase();
   const role     = document.getElementById('roleSelect').value;
-  const password = document.getElementById('rolePassword').value;
+  const password = document.getElementById('rolePassword').value.trim();   // pas d'espace caché au début ou à la fin
   const msgEl    = document.getElementById('roleFormMsg');
   if (!name)     { msgEl.style.color='var(--danger)'; msgEl.textContent='⚠️ Saisissez le prénom et le nom de la personne.'; return; }
   if (!email)    { msgEl.style.color='var(--danger)'; msgEl.textContent='⚠️ Saisissez un email.'; return; }
@@ -3641,10 +3652,11 @@ if (FIREBASE_READY) {
       document.getElementById('userEmail').textContent = user.email;
 
       // Attribuer le rôle
-      if (user.email === SUPER_ADMIN_EMAIL) {
+      const uEmail = String(user.email || '').toLowerCase();
+      if (uEmail === SUPER_ADMIN_EMAIL) {
         setRole('superadmin');
       } else {
-        const emailKey = user.email.replace(/\./g,'_');
+        const emailKey = uEmail.replace(/\./g,'_');
         fbDb.ref(FB_ROLES_PATH + '/' + emailKey).once('value', snap => {
           const role = snap.val() || 'membre';
           setRole(role);
