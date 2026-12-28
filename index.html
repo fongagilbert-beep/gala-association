@@ -192,6 +192,10 @@ body.is-superadmin .excel-access,body.role-responsable .excel-access,body.role-c
 @keyframes bootspin{to{transform:rotate(360deg)}}
 body:not(.booted) #roleLoginBtns{visibility:hidden;}
 /* Boutons rôle dans nav */
+.known-acc{display:flex;align-items:center;gap:.6rem;width:100%;padding:.7rem .9rem;margin-bottom:.5rem;border-radius:10px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);color:#e2e8f0;cursor:pointer;text-align:left;font-size:.92rem}
+.known-acc:hover{background:rgba(255,255,255,.11)}.known-acc.sel{border-color:#d4af37;background:rgba(212,175,55,.14)}
+.known-acc .ka-n{font-weight:700;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.known-acc .ka-r{font-size:.75rem;white-space:nowrap}
+.known-acc .ka-x{background:none;border:none;color:#64748b;cursor:pointer;font-size:.85rem;padding:0 .2rem}
 .role-login-btn{background:rgba(255,255,255,.05);border:1px solid var(--rc,.5);border-radius:6px;color:var(--rc,#94a3b8);cursor:pointer;font-size:.72rem;padding:.32rem .62rem;white-space:nowrap;transition:all .2s;}
 .role-login-btn:hover{background:rgba(255,255,255,.12);}
 #roleLoginBtns{display:flex;}
@@ -226,12 +230,14 @@ body.is-authenticated #roleLoginBtns{display:none!important;}
     <div id="loginRoleBadge" style="display:inline-flex;align-items:center;gap:.4rem;margin:.5rem 0 .9rem;padding:.35rem 1rem;border-radius:20px;font-size:.82rem;font-weight:600;background:rgba(0,0,0,.3);border:1px solid rgba(255,255,255,.1);color:#94a3b8">
       🔐 Sélectionnez un rôle
     </div>
+    <div id="knownAccounts"></div>
     <input type="email" class="login-input" id="loginEmail" placeholder="Adresse e-mail" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="email">
     <input type="password" class="login-input" id="loginPassword" placeholder="Mot de passe" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" onkeypress="if(event.key==='Enter')login()">
     <button class="login-btn" onclick="login()">Se connecter</button>
     <div id="loginError"></div>
     <div style="display:flex;justify-content:space-between;gap:.5rem;margin-top:.8rem">
       <button onclick="document.getElementById('loginScreen').classList.remove('open')" style="background:none;border:none;color:#94a3b8;font-size:.8rem;cursor:pointer;text-decoration:underline">← Retour</button>
+      <button id="otherAccountBtn" onclick="pickOtherAccount()" style="display:none;background:none;border:none;color:#94a3b8;font-size:.8rem;cursor:pointer;text-decoration:underline">Autre compte</button>
       <button onclick="forgotPassword()" style="background:none;border:none;color:#d4af37;font-size:.8rem;cursor:pointer;text-decoration:underline">Mot de passe oublié ?</button>
     </div>
   </div>
@@ -1088,6 +1094,7 @@ function applyRemoteData(p) {
   D.ticketDesign = (p.ticketDesign && typeof p.ticketDesign === 'object') ? p.ticketDesign : (D.ticketDesign || {});
   D.tickets = (p.tickets && typeof p.tickets === 'object') ? p.tickets : (D.tickets || {});
   D.userNames = (p.userNames && typeof p.userNames === 'object') ? p.userNames : (D.userNames || {});
+  try { _refreshKnownNames(); } catch(e) {}
   if(p.products) D.products = p.products;
   else if(p.drinks) {
     D.products = mkProducts();
@@ -1109,7 +1116,8 @@ function login() {
   document.getElementById('loginEmail').value = email;
   const raw   = document.getElementById('loginPassword').value;
   const errEl = document.getElementById('loginError');
-  if (!email || !raw) { errEl.textContent = 'Saisissez votre e-mail et votre mot de passe.'; return; }
+  if (!email) { errEl.textContent = document.getElementById('loginEmail').style.display==='none' ? 'Cliquez d\'abord sur votre nom.' : 'Saisissez votre adresse e-mail.'; return; }
+  if (!raw) { errEl.textContent = 'Saisissez votre mot de passe.'; return; }
   errEl.textContent = 'Connexion en cours…';
   // Un mot de passe copié depuis un SMS ou WhatsApp emporte souvent un espace : on réessaie sans
   const tryLogin = p => fbAuth.signInWithEmailAndPassword(email, p);
@@ -1170,7 +1178,56 @@ function hideLogin() {
 
 let _targetRole = null;
 
-function showLogin(role) {
+// ── Comptes mémorisés sur cet appareil (nom + rôle + e-mail, jamais le mot de passe) ──
+const KNOWN_KEY = 'gala_comptes_' + ASSOCIATION_KEY;
+function knownAccounts(){ try { const a=JSON.parse(localStorage.getItem(KNOWN_KEY)||'[]'); return Array.isArray(a)?a.filter(x=>x&&x.email):[]; } catch(e){ return []; } }
+function _saveKnown(list){ try { localStorage.setItem(KNOWN_KEY, JSON.stringify(list.slice(0,8))); } catch(e){} }
+function rememberAccount(email, role, name){
+  email=String(email||'').toLowerCase(); if(!email) return;
+  const list=knownAccounts(), old=list.find(x=>x.email===email)||{};
+  const rec={email, role:role||old.role||'', name:name||old.name||'', last:Date.now()};
+  _saveKnown([rec, ...list.filter(x=>x.email!==email)]);
+}
+function _refreshKnownNames(){
+  const list=knownAccounts(); let ch=false;
+  list.forEach(x=>{ const n=userName(x.email.replace(/\./g,'_')); if(n&&n!==x.name){ x.name=n; ch=true; } });
+  if(ch) _saveKnown(list);
+}
+function forgetAccount(email, ev){
+  if(ev) ev.stopPropagation();
+  if(!confirm('Retirer ce compte de cet appareil ? (Le compte n\'est pas supprimé : il faudra seulement retaper l\'e-mail.)')) return;
+  _saveKnown(knownAccounts().filter(x=>x.email!==email));
+  renderKnownAccounts(_targetRole);
+}
+function renderKnownAccounts(role, preselectEmail){
+  const box=document.getElementById('knownAccounts'), emailEl=document.getElementById('loginEmail'), other=document.getElementById('otherAccountBtn');
+  let list=knownAccounts();
+  // Les comptes du rôle choisi d'abord
+  list=list.sort((a,b)=>((b.role===role)-(a.role===role))||(b.last||0)-(a.last||0));
+  if(!list.length){ box.innerHTML=''; emailEl.style.display=''; other.style.display='none'; return; }
+  box.innerHTML='<div style="font-size:.78rem;color:#94a3b8;margin-bottom:.45rem;text-align:left">Choisissez votre nom :</div>'+list.map(x=>{ const r=ROLES[x.role]||{emoji:'👤',label:'',color:'#94a3b8'};
+    return `<div class="known-acc" role="button" tabindex="0" data-email="${esc(x.email)}" onclick="pickKnownAccount('${esc(x.email)}')"><span>${r.emoji}</span><span class="ka-n">${esc(x.name||x.email)}</span><span class="ka-r" style="color:${r.color}">${esc(r.label)}</span><button class="ka-x" title="Retirer de cet appareil" onclick="forgetAccount('${esc(x.email)}',event)">✕</button></div>`; }).join('');
+  emailEl.style.display='none'; emailEl.value=''; other.style.display='';
+  // Un seul compte du rôle choisi : il est présélectionné
+  const mine=list.filter(x=>x.role===role);
+  if(preselectEmail && list.some(x=>x.email===preselectEmail)) pickKnownAccount(preselectEmail);
+  else if(mine.length===1) pickKnownAccount(mine[0].email);
+}
+function pickKnownAccount(email){
+  document.getElementById('loginEmail').value=email;
+  const acc=knownAccounts().find(x=>x.email===email), r=acc&&ROLES[acc.role];
+  if(r){ const badge=document.getElementById('loginRoleBadge'); badge.textContent=r.emoji+' Bon retour'+(acc.name?' '+acc.name:'')+' — '+r.label; badge.style.color=r.color; badge.style.borderColor=r.color+'55'; document.getElementById('loginRoleEmoji').textContent=r.emoji; _targetRole=acc.role; }
+  document.querySelectorAll('#knownAccounts .known-acc').forEach(el=>el.classList.toggle('sel', el.dataset.email===email));
+  document.getElementById('loginError').textContent='';
+  const pw=document.getElementById('loginPassword'); pw.value=''; setTimeout(()=>pw.focus(),50);
+}
+function pickOtherAccount(){
+  document.getElementById('knownAccounts').innerHTML='';
+  const e=document.getElementById('loginEmail'); e.style.display=''; e.value=''; e.focus();
+  document.getElementById('otherAccountBtn').style.display='none';
+}
+
+function showLogin(role, preselectEmail) {
   // Déjà connecté avec ce rôle : on entre directement
   if (currentRole && role && role === currentRole) { enterApp(); return; }
   _targetRole = role || null;
@@ -1189,6 +1246,8 @@ function showLogin(role) {
     emoji.textContent = '💃🕺';
   }
   document.getElementById('loginError').textContent = '';
+  document.getElementById('loginPassword').value = '';
+  renderKnownAccounts(role, preselectEmail);
   document.getElementById('loginScreen').classList.add('open');
   document.getElementById('userBar').style.display = 'none';
 }
@@ -3643,6 +3702,7 @@ if (FIREBASE_READY) {
   setTimeout(() => { if (!document.body.classList.contains('booted')) { const b = document.getElementById('bootText'); if (b) b.textContent = 'Connexion lente… vérifiez le réseau (Wi-Fi ou 4G).'; } }, 8000);
 
   // Surveiller l'authentification admin
+  let _firstAuthState = true;
   fbAuth.onAuthStateChanged(user => {
     if (user) {
       // ── UTILISATEUR CONNECTÉ ──
@@ -3655,11 +3715,13 @@ if (FIREBASE_READY) {
       const uEmail = String(user.email || '').toLowerCase();
       if (uEmail === SUPER_ADMIN_EMAIL) {
         setRole('superadmin');
+        rememberAccount(uEmail, 'superadmin', userName(uEmail.replace(/\./g,'_')) || 'Super Admin');
       } else {
         const emailKey = uEmail.replace(/\./g,'_');
         fbDb.ref(FB_ROLES_PATH + '/' + emailKey).once('value', snap => {
           const role = snap.val() || 'membre';
           setRole(role);
+          if (snap.val()) rememberAccount(uEmail, role, userName(emailKey));
           // Vérifier première connexion
           fbDb.ref('firstLogins/' + ASSOCIATION_KEY + '/' + emailKey).once('value', fSnap => {
             if (fSnap.val() === true) {
@@ -3694,7 +3756,14 @@ if (FIREBASE_READY) {
       fbDb.ref(FB_RESET_PATH).off('value');
       setRole(null);
       document.getElementById('userBar').style.display = 'none';
+      // À l'ouverture de l'application : si cet appareil connaît déjà quelqu'un,
+      // on affiche directement son nom et on lui demande son mot de passe
+      if (_firstAuthState) {
+        const known = knownAccounts().sort((a,b)=>(b.last||0)-(a.last||0));
+        if (known.length) setTimeout(() => showLogin(known[0].role, known[0].email), 350);
+      }
     }
+    _firstAuthState = false;
   });
 } else {
   // Mode local (Firebase non configuré) : fonctionnement sans connexion
