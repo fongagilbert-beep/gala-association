@@ -256,8 +256,13 @@ body.is-authenticated #roleLoginBtns{display:none!important;}
   <p style="font-size:.6rem;color:#4a5568;margin-top:.4rem;letter-spacing:.5px">
     Développé par <strong style="color:#64748b">G. FONGA</strong> &bull;
     <a href="mailto:fongagilbert@gmail.com" style="color:#64748b;text-decoration:none">fongagilbert@gmail.com</a>
+    &bull; <span id="appVersionLbl" title="Version de l'application">version …</span>
   </p>
 </header>
+<div id="updateBanner" style="display:none;position:sticky;top:0;z-index:1200;background:#d4af37;color:#1a1a2e;text-align:center;padding:.55rem .8rem;font-weight:700;font-size:.9rem">
+  🔄 Une nouvelle version de l'application est disponible.
+  <button onclick="applyUpdate()" style="margin-left:.6rem;background:#1a1a2e;color:#fff;border:none;border-radius:16px;padding:.35rem .9rem;font-weight:700;cursor:pointer">Mettre à jour</button>
+</div>
 <nav>
   <button class="nav-tab" data-section="welcome" onclick="goWelcome()" title="Revenir à l'écran d'accueil">🏠 Accueil</button>
   <button class="nav-tab" data-section="dashboard" onclick="showSection('dashboard')">📊 Tableau de bord</button>
@@ -956,6 +961,8 @@ let currentProdTab = 'boisson', currentNameCat = 'all', nameEditId = null;
 // Choisir un slug simple, sans espaces ni accents.
 // Exemples : 'gala-association', 'amicale-ivoire', 'gala-soleil'
 const ASSOCIATION_KEY = 'gala-association';
+// Numéro de version : à changer à chaque mise en ligne (année-mois-jour-heure)
+const APP_VERSION = '2026-12-29-0930';
 
 // ── Super Admin : seul cet email peut modifier les infos d'association ──
 const SUPER_ADMIN_EMAIL = 'fongagilbert@gmail.com';
@@ -1183,6 +1190,25 @@ let _targetRole = null;
 const KNOWN_KEY = 'gala_comptes_' + ASSOCIATION_KEY;
 function knownAccounts(){ try { const a=JSON.parse(localStorage.getItem(KNOWN_KEY)||'[]'); return Array.isArray(a)?a.filter(x=>x&&x.email):[]; } catch(e){ return []; } }
 function _saveKnown(list){ try { localStorage.setItem(KNOWN_KEY, JSON.stringify(list.slice(0,8))); } catch(e){} }
+// ── Détection d'une nouvelle version en ligne (évite les anciennes copies gardées en cache) ──
+let _newVersion = '';
+function _fmtVersion(v){ const m=String(v).match(/^(\d{4})-(\d{2})-(\d{2})-(\d{2})(\d{2})$/); return m?`${m[3]}/${m[2]}/${m[1]} ${m[4]}h${m[5]}`:v; }
+function checkForUpdate(){
+  if(!/^https?:/.test(location.protocol)) return;
+  fetch(location.pathname + '?nocache=' + Date.now(), {cache:'no-store'})
+    .then(r => r.ok ? r.text() : '')
+    .then(t => { const m = t.match(/const APP_VERSION = '([^']+)'/);
+      if (m && m[1] > APP_VERSION) { _newVersion = m[1]; document.getElementById('updateBanner').style.display = 'block'; } })
+    .catch(() => {});
+}
+function applyUpdate(){ location.href = location.pathname + '?v=' + encodeURIComponent(_newVersion || Date.now()); }
+document.addEventListener('DOMContentLoaded', () => {
+  const l=document.getElementById('appVersionLbl'); if(l) l.textContent='version du '+_fmtVersion(APP_VERSION);
+  setTimeout(checkForUpdate, 3000);
+  setInterval(checkForUpdate, 10*60*1000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) checkForUpdate(); });
+});
+
 function rememberAccount(email, role, name){
   email=String(email||'').toLowerCase(); if(!email) return;
   const list=knownAccounts(), old=list.find(x=>x.email===email)||{};
@@ -2352,7 +2378,7 @@ async function tkCheckIn(txt, placeTableId){
   const id=tkId(p.n), tk=(D.tickets||{})[id];
   if(!tk) return {status:'bad', title:`Billet n° ${tkNum(p.n)} inconnu`, msg:'Ce numéro n\'a jamais été créé. Billet faux ou carnet supprimé ?'};
   if(p.viaQR && p.code!==tk.code) return {status:'bad', title:'Billet falsifié ?', msg:`Le code de sécurité ne correspond pas au billet n° ${tkNum(p.n)}. Refusez l'entrée et prévenez un Responsable.`, tk};
-  if(tk.scanned) return {status:'dup', title:`Billet n° ${tkNum(tk.n)} déjà utilisé`, msg:`Scanné à ${_hm(tk.scanned)}${tk.scannedBy?' par '+(userName(tk.scannedBy.replace(/\./g,'_'))||tk.scannedBy):''}. Une seule entrée par billet.`, tk};
+  if(tk.scanned) return {status:'dup', title:`Billet n° ${tkNum(tk.n)} déjà utilisé`, msg:'Ce billet est déjà entré : une seule entrée par billet.', tk};
   if(placeTableId){
     if(!_tkPlace(tk, placeTableId, tk.guest)) return {status:'unplaced', title:'Table complète', msg:'Choisissez une autre table.', tk, manual:!p.viaQR};
     logAction('Billets',`Billet ${tkNum(tk.n)} placé à l'entrée → ${tblName(tkTable(tk))}`,'edit');
@@ -2392,6 +2418,10 @@ function _tkResultHTML(res, ctx){
     body=`<div style="font-size:1.05rem;margin-top:.35rem"><strong>${esc(tk.guestKey||tk.guest)}</strong></div>
       <div style="font-size:.9rem;color:${cfg.textColor};margin-top:.2rem">${cfg.emoji} Table ${tblNameH(t)}</div>
       <div style="font-size:.85rem;margin-top:.3rem">${due>0?`<span style="color:#ed8936;font-weight:700">⚠️ Reste dû sur la table : ${eur(due)}</span> ${canWrite('gestion')?`<button onclick="${ctx==='modal'?'closeScanner();':''}openModal('${t.id}')" style="margin-left:.3rem;padding:.3rem .6rem;border-radius:16px;border:1px solid rgba(237,137,54,.6);background:rgba(237,137,54,.12);color:#ed8936;cursor:pointer">💶 Encaisser</button>`:'<span style="font-size:.8rem;color:#e2e8f0">— prévenez un Responsable pour l\'encaissement</span>'}`:'<span style="color:#48bb78">Table réglée</span>'}</div>`; }
+  if(res.status==='dup'&&tk){ const tt=tkTable(tk), cfg=tt&&CATS[tt.category];
+    body+=`<div style="margin-top:.45rem;padding:.5rem .7rem;border-radius:8px;background:rgba(0,0,0,.25);font-size:.92rem;line-height:1.5">
+      ${tt?`🪑 Placé à la table <strong style="color:${cfg.textColor}">${cfg.emoji} ${tblNameH(tt)}</strong>`:'🪑 Sans table'}${(tk.guestKey||tk.guest)?` · <strong>${esc(tk.guestKey||tk.guest)}</strong>`:''}<br>
+      🕘 Entré à <strong>${_hm(tk.scanned)}</strong>${tk.scannedBy?' · contrôlé par '+esc(userName(String(tk.scannedBy).replace(/\./g,'_'))||tk.scannedBy):''}</div>`; }
   if(res.manual&&tk&&res.status!=='bad') body+=`<div style="font-size:.8rem;margin-top:.45rem;color:#e2e8f0">Saisie manuelle : vérifiez que le code imprimé sous le QR est bien <strong style="font-family:monospace;letter-spacing:1px;color:var(--accent)">${tk.code}</strong></div>`;
   if(res.status==='unplaced'&&tk){
     const free=Object.values(D.tables).filter(x=>tkFreeFor(x)>0), catOrd=Object.keys(CATS), mine=tk.cat||'';
@@ -2431,13 +2461,26 @@ function _tkAudioUnlock(){
 function _tkBeep(ok){
   try{ _audioCtx=_audioCtx||new (window.AudioContext||window.webkitAudioContext)();
     if(_audioCtx.state==='suspended') _audioCtx.resume();
-    // Valable : trois notes montantes, nettes ; refusé : trois buzz graves
-    const tones=ok?[[988,.12],[1319,.12],[1760,.22]]:[[300,.18],[300,.18],[200,.35]];
-    const comp=_audioCtx.createDynamicsCompressor(); comp.connect(_audioCtx.destination);
-    let t0=_audioCtx.currentTime+.03;
-    tones.forEach(([f,d])=>{ const o=_audioCtx.createOscillator(), g=_audioCtx.createGain(); o.frequency.value=f; o.type=ok?'triangle':'square';
-      g.gain.setValueAtTime(0,t0); g.gain.linearRampToValueAtTime(ok?.9:.5,t0+.01); g.gain.setValueAtTime(ok?.9:.5,t0+d-.03); g.gain.linearRampToValueAtTime(0,t0+d);
-      o.connect(g); g.connect(comp); o.start(t0); o.stop(t0+d+.02); t0+=d+.06; });
+    // Un seul son continu, fort et long : carillon clair (valable) ou bourdonnement grave (refusé)
+    const ac=_audioCtx, t0=ac.currentTime+.02;
+    const comp=ac.createDynamicsCompressor(); comp.threshold.value=-18; comp.knee.value=6; comp.ratio.value=6; comp.attack.value=.002; comp.release.value=.2;
+    const out=ac.createGain(); out.gain.value=1.45; comp.connect(out); out.connect(ac.destination);
+    if(ok){
+      // trois notes qui sonnent ensemble (accord de do majeur aigu) puis s'éteignent lentement : environ 1,4 s
+      [[1046.5,.5,'triangle'],[1318.5,.4,'triangle'],[1568,.35,'sine'],[2093,.2,'sine']].forEach(([f,v,type])=>{
+        const o=ac.createOscillator(), g=ac.createGain(); o.type=type; o.frequency.value=f;
+        g.gain.setValueAtTime(0.0001,t0); g.gain.exponentialRampToValueAtTime(v,t0+.02);
+        g.gain.setValueAtTime(v,t0+.35); g.gain.exponentialRampToValueAtTime(0.0001,t0+1.4);
+        o.connect(g); g.connect(comp); o.start(t0); o.stop(t0+1.45); });
+    } else {
+      // bourdonnement grave continu qui descend : environ 1,1 s
+      [[260,'sawtooth',.55],[262,'square',.3]].forEach(([f,type,v])=>{
+        const o=ac.createOscillator(), g=ac.createGain(), lp=ac.createBiquadFilter(); o.type=type;
+        o.frequency.setValueAtTime(f,t0); o.frequency.linearRampToValueAtTime(f*.62,t0+1.0);
+        lp.type='lowpass'; lp.frequency.value=1800;
+        g.gain.setValueAtTime(0.0001,t0); g.gain.exponentialRampToValueAtTime(v,t0+.03); g.gain.setValueAtTime(v,t0+.9); g.gain.exponentialRampToValueAtTime(0.0001,t0+1.1);
+        o.connect(lp); lp.connect(g); g.connect(comp); o.start(t0); o.stop(t0+1.15); });
+    }
   }catch(e){}
 }
 async function tkManualCheck(ctx){
@@ -2464,7 +2507,7 @@ async function openScanner(){
   if('BarcodeDetector' in window){ try{ const f=await BarcodeDetector.getSupportedFormats(); if(f.includes('qr_code')) _scan.det=new BarcodeDetector({formats:['qr_code']}); }catch(e){} }
   if(!_scan.det){ try{ await _loadScript(JSQR_URL,'jsQR'); }catch(e){ msg.textContent='Lecteur de QR code indisponible (connexion ?). Tapez le numéro du billet ci-dessous.'; return; } }
   msg.textContent='Visez le QR code du billet';
-  _scan.paused=false; clearInterval(_scan.timer); _scan.timer=setInterval(_scanTick,220);
+  _scan.paused=false; clearInterval(_scan.timer); _scan.timer=setInterval(_scanTick,150);
 }
 async function _scanTick(){
   if(_scan.paused||_scan.busy) return;
@@ -2478,7 +2521,7 @@ async function _scanTick(){
       const cx=cv.getContext('2d',{willReadFrequently:true}); cx.drawImage(v,0,0,cv.width,cv.height);
       const img=cx.getImageData(0,0,cv.width,cv.height); const r=window.jsQR(img.data,cv.width,cv.height,{inversionAttempts:'dontInvert'}); if(r) txt=r.data; }
     // Le même billet encore devant la caméra juste après son scan : on l'ignore quelques secondes
-    if(txt && txt===_scan.lastTxt && Date.now()-_scan.lastAt<6000) txt=null;
+    if(txt && txt===_scan.lastTxt && Date.now()-_scan.lastAt<4000) txt=null;
     if(txt&&!_scan.paused){ _scan.paused=true; _scan.lastTxt=txt; _scan.lastAt=Date.now(); const res=await tkCheckIn(txt); _tkShow(res,'modal'); }
   }catch(e){ console.warn('scan',e); }
   _scan.busy=false;
@@ -2489,7 +2532,7 @@ function _scanAfterResult(res){
   const msg=document.getElementById('scanMsg');
   if(res.status==='unplaced'){ _scan.paused=true; msg.innerHTML='Choisissez la table ci-dessous, ou <button class="btn btn-ghost btn-sm" onclick="scanNext()">passer au billet suivant</button>'; return; }
   msg.textContent='Résultat affiché jusqu\'au prochain billet — visez le QR code suivant';
-  _scan.resume=setTimeout(()=>{ _scan.paused=false; }, 1200);
+  _scan.resume=setTimeout(()=>{ _scan.paused=false; }, 250);   // prêt pour le billet suivant presque aussitôt
 }
 function scanNext(){
   _tkAudioUnlock();
