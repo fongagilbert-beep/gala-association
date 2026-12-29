@@ -524,6 +524,7 @@ body.is-authenticated #roleLoginBtns{display:none!important;}
       <label style="font-size:.8rem;color:#cbd5e1;display:flex;align-items:center;gap:.35rem;cursor:pointer"><input type="checkbox" id="tkCovers" checked> Avec couverture de carnet</label>
       <button class="btn" onclick="tkPrint('all')" style="background:rgba(255,255,255,.08);color:var(--text)">🖨️ Imprimer tous les carnets</button>
       <button class="btn" onclick="tkExportPrinter()" style="background:rgba(255,255,255,.08);color:var(--text)">📤 Fichier pour l'imprimeur</button>
+      <button class="btn" onclick="tkResetAllScans()" title="Après des essais de scan : remet tous les billets à « non scanné » et les invités correspondants à « attendu »" style="background:rgba(255,255,255,.08);color:var(--text)">↩︎ Annuler tous les passages (essais)</button>
     </div>
     <div style="display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;margin-top:.9rem;padding:.7rem .8rem;border:1px dashed rgba(212,175,55,.4);border-radius:10px;background:rgba(212,175,55,.05)">
       <strong style="font-size:.85rem;color:var(--accent)">🖼️ Image du sponsor :</strong>
@@ -1884,7 +1885,7 @@ function renderAccueil(){
   box.innerHTML=shown.length?shown.map(r=>{ const cfg=CATS[r.t.category], due=dueAmt(r.t);
     return `<div style="display:flex;align-items:center;gap:.6rem;padding:.55rem .3rem;border-bottom:1px solid rgba(255,255,255,.06)">
       <div style="flex:1;min-width:0"><div style="font-weight:600;font-size:.92rem">${esc(r.g)}</div>
-      <div style="font-size:.74rem;color:#94a3b8"><span style="color:${cfg.textColor}">${cfg.emoji} ${tblNameH(r.t)}</span> · ${isPaid(r.t)?'<span style="color:#48bb78">table réglée</span>':`<span style="color:#ed8936">reste dû ${eur(due)}</span>`}</div></div>
+      <div style="font-size:.74rem;color:#94a3b8"><span style="color:${cfg.textColor}">${cfg.emoji} ${tblNameH(r.t)}</span> · ${isPaid(r.t)?'<span style="color:#48bb78">table réglée</span>':`<span style="color:#ed8936">table non réglée : reste ${eur(due)} pour toute la table</span>`}</div></div>
       ${!canWrite('gestion')?`<span style="font-size:.8rem;font-weight:700;color:${r.a?'#48bb78':'#94a3b8'};white-space:nowrap">${r.a?'✅ Arrivé':'Attendu'}</span>`:''}${canWrite('gestion')&&due>0?`<button onclick="openModal('${r.t.id}')" title="Ouvrir la fiche de la table pour encaisser" style="padding:.45rem .6rem;border-radius:20px;font-size:.78rem;cursor:pointer;border:1px solid rgba(237,137,54,.6);background:rgba(237,137,54,.12);color:#ed8936">💶 Encaisser</button>`:''}
       ${canWrite('gestion')?`<button onclick="toggleArrived('${r.t.id}',${r.i})" style="min-width:110px;padding:.5rem .7rem;border-radius:20px;font-weight:700;font-size:.82rem;cursor:pointer;border:1px solid ${r.a?'rgba(72,187,120,.6)':'rgba(212,175,55,.6)'};background:${r.a?'rgba(72,187,120,.2)':'rgba(212,175,55,.15)'};color:${r.a?'#48bb78':'var(--accent)'}">${r.a?'✅ Arrivé':'Marquer arrivé'}</button>`:''}</div>`;}).join('')
     +(rows.length>200?`<p style="color:#94a3b8;font-size:.75rem;padding:.5rem">… ${rows.length-200} autres : affinez la recherche.</p>`:'')
@@ -2142,6 +2143,15 @@ function tkAssignLot(){
   save(); renderBillets();
   notify(t?`✅ ${n} billet(s) placé(s) à ${tblName(t)}`:`✅ ${n} billet(s) retiré(s) de leur table`);
 }
+function tkResetAllScans(){
+  if(!canWrite('gestion')){ notify('🔒 Accès insuffisant','err'); return; }
+  const done=tkList().filter(t=>t.scanned);
+  if(!done.length){ notify('Aucun billet n\'a encore été scanné'); return; }
+  if(!confirm(`Annuler les ${done.length} passage(s) enregistré(s) ? Les billets pourront être scannés de nouveau et les invités correspondants repasseront « attendus ». À faire après des essais, pas pendant la soirée.`)) return;
+  done.forEach(tk=>{ tk.scanned=0; tk.scannedBy=''; _tkSetArrived(tk,false); });
+  logAction('Billets',`Passages annulés après essai : ${done.length} billet(s)`,'remove');
+  save(); renderBillets(); notify(`✅ ${done.length} passage(s) annulé(s)`);
+}
 function tkUnscan(id){
   if(!canWrite('gestion')){ notify('🔒 Accès insuffisant','err'); return; }
   const tk=D.tickets[id]; if(!tk||!tk.scanned) return;
@@ -2397,7 +2407,7 @@ function _tkResultHTML(res, ctx){
 async function tkPlaceAndCheck(num, ctx){
   _tkAudioUnlock();
   const sel=document.getElementById('tkPlace_'+ctx); if(!sel||!sel.value) return;
-  const res=await tkCheckIn(num, sel.value); res.manual=true;
+  const res=await tkCheckIn(num, sel.value); res.manual=(ctx!=='modal');   // au scanner, le QR a déjà été vérifié
   _tkShow(res, ctx);
 }
 function _tkShow(res, ctx){
@@ -2421,8 +2431,13 @@ function _tkAudioUnlock(){
 function _tkBeep(ok){
   try{ _audioCtx=_audioCtx||new (window.AudioContext||window.webkitAudioContext)();
     if(_audioCtx.state==='suspended') _audioCtx.resume();
-    const tones=ok?[[880,.11],[1320,.16]]:[[220,.2],[170,.3]]; let t0=_audioCtx.currentTime+.02;
-    tones.forEach(([f,d])=>{ const o=_audioCtx.createOscillator(), g=_audioCtx.createGain(); o.frequency.value=f; o.type=ok?'sine':'square'; g.gain.value=ok?.35:.2; o.connect(g); g.connect(_audioCtx.destination); o.start(t0); o.stop(t0+d); t0+=d+.05; });
+    // Valable : trois notes montantes, nettes ; refusé : trois buzz graves
+    const tones=ok?[[988,.12],[1319,.12],[1760,.22]]:[[300,.18],[300,.18],[200,.35]];
+    const comp=_audioCtx.createDynamicsCompressor(); comp.connect(_audioCtx.destination);
+    let t0=_audioCtx.currentTime+.03;
+    tones.forEach(([f,d])=>{ const o=_audioCtx.createOscillator(), g=_audioCtx.createGain(); o.frequency.value=f; o.type=ok?'triangle':'square';
+      g.gain.setValueAtTime(0,t0); g.gain.linearRampToValueAtTime(ok?.9:.5,t0+.01); g.gain.setValueAtTime(ok?.9:.5,t0+d-.03); g.gain.linearRampToValueAtTime(0,t0+d);
+      o.connect(g); g.connect(comp); o.start(t0); o.stop(t0+d+.02); t0+=d+.06; });
   }catch(e){}
 }
 async function tkManualCheck(ctx){
@@ -2433,7 +2448,7 @@ async function tkManualCheck(ctx){
 }
 
 // ── Scanner (caméra du téléphone ou de l'ordinateur) ──
-let _scan={stream:null,timer:0,paused:false,det:null,busy:false,resume:0};
+let _scan={stream:null,timer:0,paused:false,det:null,busy:false,resume:0,lastTxt:'',lastAt:0};
 async function openScanner(){
   if(!canScan()){ notify('🔒 Accès insuffisant','err'); return; }
   const m=document.getElementById('scanModal'); m.style.display='flex';
@@ -2462,19 +2477,23 @@ async function _scanTick(){
       cv.width=Math.round(v.videoWidth*k); cv.height=Math.round(v.videoHeight*k);
       const cx=cv.getContext('2d',{willReadFrequently:true}); cx.drawImage(v,0,0,cv.width,cv.height);
       const img=cx.getImageData(0,0,cv.width,cv.height); const r=window.jsQR(img.data,cv.width,cv.height,{inversionAttempts:'dontInvert'}); if(r) txt=r.data; }
-    if(txt&&!_scan.paused){ _scan.paused=true; const res=await tkCheckIn(txt); _tkShow(res,'modal'); }
+    // Le même billet encore devant la caméra juste après son scan : on l'ignore quelques secondes
+    if(txt && txt===_scan.lastTxt && Date.now()-_scan.lastAt<6000) txt=null;
+    if(txt&&!_scan.paused){ _scan.paused=true; _scan.lastTxt=txt; _scan.lastAt=Date.now(); const res=await tkCheckIn(txt); _tkShow(res,'modal'); }
   }catch(e){ console.warn('scan',e); }
   _scan.busy=false;
 }
+// Le résultat reste affiché jusqu'au billet suivant ; la caméra reprend seule après un court instant
 function _scanAfterResult(res){
   clearTimeout(_scan.resume);
   const msg=document.getElementById('scanMsg');
-  if(res.status==='ok'){ msg.textContent='Billet suivant dans 2 secondes…'; _scan.resume=setTimeout(scanNext,2200); }
-  else { _scan.paused=true; msg.innerHTML='<button class="btn btn-primary" onclick="scanNext()">📷 Scanner le billet suivant</button>'; }
+  if(res.status==='unplaced'){ _scan.paused=true; msg.innerHTML='Choisissez la table ci-dessous, ou <button class="btn btn-ghost btn-sm" onclick="scanNext()">passer au billet suivant</button>'; return; }
+  msg.textContent='Résultat affiché jusqu\'au prochain billet — visez le QR code suivant';
+  _scan.resume=setTimeout(()=>{ _scan.paused=false; }, 1200);
 }
 function scanNext(){
   _tkAudioUnlock();
-  clearTimeout(_scan.resume); document.getElementById('scanResult').innerHTML='';
+  clearTimeout(_scan.resume);
   document.getElementById('scanMsg').textContent='Visez le QR code du billet'; _scan.paused=false;
 }
 function closeScanner(){
