@@ -1969,7 +1969,7 @@ function _tkTableOptions(cur, withCats){
   TK_CAT_ORDER().forEach(c=>{
     const ts=Object.values(D.tables).filter(t=>t.category===c).sort((a,b)=>a.id.localeCompare(b.id,'fr',{numeric:true}));
     if(!ts.length) return;
-    h+=`<optgroup label="${CATS[c].emoji} ${CATS[c].label}${CATS[c].isFauteuil?' (fauteuils)':''}">`+ts.map(t=>{ const full=t.guests.length>=t.capacity&&t.id!==cur;
+    h+=`<optgroup label="${CATS[c].emoji} ${CATS[c].label}${CATS[c].isFauteuil?' (fauteuils)':''}">`+ts.map(t=>{ const full=tkFreeFor(t)<=0&&t.id!==cur;
       return `<option value="${t.id}" ${t.id===cur?'selected':''} ${full?'disabled':''}>${tblNameH(t)} — ${t.guests.length}/${t.capacity}${CATS[c].isFauteuil?' — '+eur(seatPrice(t)):''}</option>`; }).join('')+`</optgroup>`;
   });
   return h;
@@ -1998,13 +1998,24 @@ function _tkUnplace(tk){
   }
   tk.table=''; tk.added=false; tk.guestKey='';
 }
+// Invités d'une table déjà rattachés à un billet
+function _tkLinkedKeys(tableId, exceptTk){
+  const set=new Set(); tkList().forEach(x=>{ if(x!==exceptTk && x.table===tableId && x.guestKey) set.add(x.guestKey); }); return set;
+}
+// Places qu'un billet peut prendre : places libres + invités inscrits sans billet
+function tkFreeFor(t, exceptTk){ if(!t) return 0; const linked=_tkLinkedKeys(t.id, exceptTk); return (t.capacity-t.guests.length) + t.guests.filter(g=>!linked.has(g)).length; }
 function _tkPlace(tk, tableId, name){
   tk.guest=name||''; tk.table=''; tk.added=false; tk.guestKey='';
   const t=D.tables[tableId]; if(!t) return true;
   const g=name||('Billet n°'+tkNum(tk.n));
   tk.table=tableId; tk.guestKey=g; tk.cat=t.category;
   if(t.guests.includes(g)) return true;                 // invité déjà inscrit à cette table
-  if(t.guests.length>=t.capacity){ tk.table=''; tk.guestKey=''; return false; }
+  if(t.guests.length>=t.capacity){
+    // Table complète : le billet se rattache à un invité inscrit qui n'a pas encore de billet
+    const linked=_tkLinkedKeys(tableId, tk), ug=t.guests.find(x=>!linked.has(x));
+    if(ug){ tk.guestKey=ug; if(!name) tk.guest=''; return true; }
+    tk.table=''; tk.guestKey=''; return false;
+  }
   t.arrived=arrivedList(t); t.guests.push(g); t.arrived.push(false); tk.added=true;
   return true;
 }
@@ -2121,8 +2132,8 @@ function tkAssignLot(){
   if(!tks.length){ notify(`Aucun billet entre ${tkNum(a)} et ${tkNum(b)}`,'err'); return; }
   if(tks.length<b-a+1 && !confirm(`Seuls ${tks.length} billets existent entre ${tkNum(a)} et ${tkNum(b)}. Continuer ?`)) return;
   if(t){
-    const moving=tks.filter(tk=>tk.table!==tid), free=t.capacity-t.guests.length;
-    if(moving.length>free){ notify(`${tblName(t)} n'a que ${free} place(s) libre(s) pour ${moving.length} billet(s)`,'err'); return; }
+    const moving=tks.filter(tk=>tk.table!==tid), free=tkFreeFor(t);
+    if(moving.length>free){ notify(`${tblName(t)} n'a que ${free} place(s) disponible(s) pour ${moving.length} billet(s)`,'err'); return; }
     if(!confirm(`Placer les billets ${tkNum(a)} à ${tkNum(b)} (${tks.length}) à la table ${tblName(t)} ?`)) return;
   } else if(!confirm(`Retirer les billets ${tkNum(a)} à ${tkNum(b)} de leur table et de leur catégorie ?`)) return;
   let n=0;
@@ -2203,7 +2214,10 @@ async function tkPrint(book){
   const books={}; tks.forEach(t=>(books[t.book]=books[t.book]||[]).push(t));
   const withCovers=document.getElementById('tkCovers')?document.getElementById('tkCovers').checked:true;
   const cover=([b,list])=>{ b=Number(b);
-    const tabs=[...new Set(list.map(tk=>tkTable(tk)?tblName(tkTable(tk)):tkCatLabel(tk)).filter(Boolean))];
+    const named=[...new Set(list.filter(tk=>tkTable(tk)).map(tk=>tblName(tkTable(tk))))];
+    const namedCats=new Set(list.filter(tk=>tkTable(tk)).map(tk=>tkTable(tk).category));
+    const catsOnly=[...new Set(list.filter(tk=>!tkTable(tk)&&tk.cat&&!namedCats.has(tk.cat)).map(tk=>tkCatLabel(tk)))];
+    const tabs=[...named, ...catsOnly];
     const prices=[...new Set(list.map(tk=>tkPrice(tk)).filter(Boolean))], total=list.reduce((a,tk)=>a+(tkPrice(tk)||0),0);
     const holder=list[0].holder||'';
     return `<div class="cv">
@@ -2265,7 +2279,7 @@ async function tkPrint(book){
     .cvtb{font-size:15pt;font-weight:700;color:#d4af37;border-bottom:1px solid rgba(255,255,255,.5);min-height:8mm}
     .cvs{width:50mm;flex:none;display:flex;align-items:center;justify-content:center;padding:4mm;background:#fdf8e8;border-left:3px solid #d4af37}.cvs img{max-width:100%;max-height:60mm;object-fit:contain}
     @media print{.bar{display:none}.bi,.cv{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
-  </style></head><body><div class="bar"><button onclick="print()">🖨️ Imprimer</button> &nbsp; Format A4 · ${withCovers?'couvertures d\'abord (3 par page), puis ':''}un carnet de 10 billets par page · découper le long des pointillés</div>${pages}</body></html>`);
+  </style></head><body><div class="bar"><button onclick="(function(){try{if(window.opener&&!window.opener.closed)window.opener.focus();}catch(e){}window.close();setTimeout(function(){history.length>1?history.back():alert('Fermez cet onglet pour revenir à l\u2019application.');},300);})()" style="background:#fff;margin-right:10px">← Retour à l'application</button><button onclick="print()">🖨️ Imprimer</button> &nbsp; Format A4 · ${withCovers?'couvertures d\'abord (3 par page), puis ':''}un carnet de 10 billets par page · découper le long des pointillés</div>${pages}</body></html>`);
   w.document.close();
   logAction('Billets', book==='all'?'Impression de tous les carnets':`Impression du carnet n°${book}`,'edit');
 }
@@ -2334,6 +2348,12 @@ async function tkCheckIn(txt, placeTableId){
     logAction('Billets',`Billet ${tkNum(tk.n)} placé à l'entrée → ${tblName(tkTable(tk))}`,'edit');
     _tkCommit(tk, tkTable(tk));   // enregistrer le placement AVANT la validation du passage
   }
+  if(!tkTable(tk)){
+    // Les autres billets du carnet sont à une table : on y installe celui-ci automatiquement
+    const cnt={}; tkList().forEach(x=>{ if(x!==tk && x.book===tk.book && tkTable(x)) cnt[x.table]=(cnt[x.table]||0)+1; });
+    const cands=Object.keys(cnt).filter(tid=>!tk.cat||(D.tables[tid]&&D.tables[tid].category===tk.cat)).sort((a,b)=>cnt[b]-cnt[a]);
+    for(const tid of cands){ if(_tkPlace(tk, tid, tk.guest)){ logAction('Billets',`Billet ${tkNum(tk.n)} placé à l'entrée → ${tblName(tkTable(tk))} (table de son carnet)`,'edit'); _tkCommit(tk, tkTable(tk)); break; } }
+  }
   if(!tkTable(tk)) return {status:'unplaced', title:`Billet n° ${tkNum(tk.n)} valable${tk.cat&&CATS[tk.cat]?' — '+CATS[tk.cat].label:''}`, msg:tk.cat&&CATS[tk.cat]?`Choisissez une table ${CATS[tk.cat].label} pour l'installer et le marquer arrivé.`:'Choisissez sa table pour le marquer arrivé.', tk, manual:!p.viaQR};
   // Réservation atomique du passage : deux téléphones ne peuvent pas valider le même billet
   const ts=Date.now(), who=_tkWho();
@@ -2364,17 +2384,18 @@ function _tkResultHTML(res, ctx){
       <div style="font-size:.85rem;margin-top:.3rem">${due>0?`<span style="color:#ed8936;font-weight:700">⚠️ Reste dû sur la table : ${eur(due)}</span> ${canWrite('gestion')?`<button onclick="${ctx==='modal'?'closeScanner();':''}openModal('${t.id}')" style="margin-left:.3rem;padding:.3rem .6rem;border-radius:16px;border:1px solid rgba(237,137,54,.6);background:rgba(237,137,54,.12);color:#ed8936;cursor:pointer">💶 Encaisser</button>`:'<span style="font-size:.8rem;color:#e2e8f0">— prévenez un Responsable pour l\'encaissement</span>'}`:'<span style="color:#48bb78">Table réglée</span>'}</div>`; }
   if(res.manual&&tk&&res.status!=='bad') body+=`<div style="font-size:.8rem;margin-top:.45rem;color:#e2e8f0">Saisie manuelle : vérifiez que le code imprimé sous le QR est bien <strong style="font-family:monospace;letter-spacing:1px;color:var(--accent)">${tk.code}</strong></div>`;
   if(res.status==='unplaced'&&tk){
-    const free=Object.values(D.tables).filter(x=>x.guests.length<x.capacity), catOrd=Object.keys(CATS), mine=tk.cat||'';
+    const free=Object.values(D.tables).filter(x=>tkFreeFor(x)>0), catOrd=Object.keys(CATS), mine=tk.cat||'';
     free.sort((a,b)=>(b.category===mine)-(a.category===mine)||catOrd.indexOf(a.category)-catOrd.indexOf(b.category)||a.id.localeCompare(b.id,'fr',{numeric:true}));
     body+=`<div style="display:flex;flex-wrap:wrap;gap:.45rem;margin-top:.6rem">
       <select id="tkPlace_${ctx}" style="flex:1;min-width:200px;padding:.45rem;border-radius:6px;background:#0f3460;border:1px solid rgba(212,175,55,.35);color:#e2e8f0;font-size:.85rem">
-        ${free.map(x=>`<option value="${x.id}">${CATS[x.category].emoji} ${tblNameH(x)} — ${x.capacity-x.guests.length} place(s)</option>`).join('')}</select>
+        ${free.map(x=>`<option value="${x.id}">${CATS[x.category].emoji} ${tblNameH(x)} — ${tkFreeFor(x)} place(s)</option>`).join('')}</select>
       <button class="btn btn-success" onclick="tkPlaceAndCheck('${tkNum(tk.n)}','${ctx}')">Placer et marquer arrivé</button></div>`; }
   return `<div style="border:2px solid ${col};background:linear-gradient(${col}26,${col}26),#141a2e;border-radius:12px;padding:.9rem 1rem;margin-top:.7rem">
     <div style="font-size:1.15rem;font-weight:700;color:${col}">${ico} ${esc(res.title)}</div>
     ${res.msg?`<div style="font-size:.88rem;margin-top:.3rem;color:#e2e8f0">${esc(res.msg)}</div>`:''}${body}</div>`;
 }
 async function tkPlaceAndCheck(num, ctx){
+  _tkAudioUnlock();
   const sel=document.getElementById('tkPlace_'+ctx); if(!sel||!sel.value) return;
   const res=await tkCheckIn(num, sel.value); res.manual=true;
   _tkShow(res, ctx);
@@ -2386,14 +2407,27 @@ function _tkShow(res, ctx){
   if(ctx==='modal') _scanAfterResult(res);
 }
 let _audioCtx=null;
+// Premier toucher n'importe où dans l'application : le son est prêt pour les scans
+document.addEventListener('pointerdown', function _u(){ try{ _tkAudioUnlock(); }catch(e){} document.removeEventListener('pointerdown', _u); }, {passive:true});
+// Le son doit être « débloqué » pendant un geste de l'utilisateur (exigence de Safari / iPhone)
+function _tkAudioUnlock(){
+  try{
+    if(navigator.audioSession) navigator.audioSession.type='playback';   // iPhone : sonne même en mode silencieux
+    _audioCtx=_audioCtx||new (window.AudioContext||window.webkitAudioContext)();
+    if(_audioCtx.state==='suspended') _audioCtx.resume();
+    const b=_audioCtx.createBuffer(1,1,22050), src=_audioCtx.createBufferSource(); src.buffer=b; src.connect(_audioCtx.destination); src.start(0);
+  }catch(e){}
+}
 function _tkBeep(ok){
   try{ _audioCtx=_audioCtx||new (window.AudioContext||window.webkitAudioContext)();
-    const tones=ok?[[880,.12]]:[[220,.18],[180,.25]]; let t0=_audioCtx.currentTime;
-    tones.forEach(([f,d])=>{ const o=_audioCtx.createOscillator(), g=_audioCtx.createGain(); o.frequency.value=f; o.type=ok?'sine':'square'; g.gain.value=.12; o.connect(g); g.connect(_audioCtx.destination); o.start(t0); o.stop(t0+d); t0+=d+.05; });
+    if(_audioCtx.state==='suspended') _audioCtx.resume();
+    const tones=ok?[[880,.11],[1320,.16]]:[[220,.2],[170,.3]]; let t0=_audioCtx.currentTime+.02;
+    tones.forEach(([f,d])=>{ const o=_audioCtx.createOscillator(), g=_audioCtx.createGain(); o.frequency.value=f; o.type=ok?'sine':'square'; g.gain.value=ok?.35:.2; o.connect(g); g.connect(_audioCtx.destination); o.start(t0); o.stop(t0+d); t0+=d+.05; });
   }catch(e){}
 }
 async function tkManualCheck(ctx){
   if(!canScan()){ notify('🔒 Accès insuffisant','err'); return; }
+  _tkAudioUnlock();
   const inp=document.getElementById(ctx==='modal'?'scanManual':'tkManual'); const v=(inp.value||'').trim(); if(!v) return;
   const res=await tkCheckIn(v); inp.value=''; _tkShow(res, ctx);
 }
@@ -2405,7 +2439,7 @@ async function openScanner(){
   const m=document.getElementById('scanModal'); m.style.display='flex';
   document.getElementById('scanResult').innerHTML='';
   const msg=document.getElementById('scanMsg'); msg.textContent='Ouverture de la caméra…';
-  try{ _audioCtx=_audioCtx||new (window.AudioContext||window.webkitAudioContext)(); _audioCtx.resume&&_audioCtx.resume(); }catch(e){}
+  _tkAudioUnlock();
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){ msg.textContent='Caméra non disponible sur cet appareil : tapez le numéro du billet ci-dessous.'; return; }
   try{ _scan.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false}); }
   catch(e){ msg.textContent='Accès à la caméra refusé. Autorisez la caméra pour ce site (réglages du navigateur), ou tapez le numéro du billet ci-dessous.'; return; }
@@ -2439,6 +2473,7 @@ function _scanAfterResult(res){
   else { _scan.paused=true; msg.innerHTML='<button class="btn btn-primary" onclick="scanNext()">📷 Scanner le billet suivant</button>'; }
 }
 function scanNext(){
+  _tkAudioUnlock();
   clearTimeout(_scan.resume); document.getElementById('scanResult').innerHTML='';
   document.getElementById('scanMsg').textContent='Visez le QR code du billet'; _scan.paused=false;
 }
@@ -2793,7 +2828,7 @@ function renderProduitsStats(){
   const rev=ps.reduce((s,p)=>s+p.sold*p.price,0);
   const res=ps.filter(p=>p.category==='boisson').reduce((s,p)=>s+reservedQty(p.id),0);
   document.getElementById('produitsStats').innerHTML=`
-    <div class="stat-card"><div class="value">${res}</div><div class="label">Réservé aux tables</div></div>
+    <div class="stat-card" title="Bouteilles comprises dans le prix des tables déjà occupées (au moins un invité inscrit ou un paiement)"><div class="value">${res}</div><div class="label">Bouteilles réservées aux tables</div>${res>stock?`<div style="font-size:.7rem;color:#ed8936;margin-top:.25rem">⚠️ Stock insuffisant : il manque ${res-stock} bouteille(s)</div>`:''}</div>
     <div class="stat-card"><div class="value">${stock}</div><div class="label">Stock total défini</div></div>
     <div class="stat-card"><div class="value">${sold}</div><div class="label">Articles vendus</div></div>
     <div class="stat-card"><div class="value">${stock-sold}</div><div class="label">Restants en stock</div></div>
