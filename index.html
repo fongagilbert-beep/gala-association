@@ -978,7 +978,7 @@ let currentProdTab = 'boisson', currentNameCat = 'all', nameEditId = null;
 // Exemples : 'gala-association', 'amicale-ivoire', 'gala-soleil'
 const ASSOCIATION_KEY = 'gala-association';
 // Numéro de version : à changer à chaque mise en ligne (année-mois-jour-heure)
-const APP_VERSION = '2026-12-31-1700';
+const APP_VERSION = '2026-12-31-1800';
 
 // ── Super Admin : seul cet email peut modifier les infos d'association ──
 const SUPER_ADMIN_EMAIL = 'fongagilbert@gmail.com';
@@ -2051,6 +2051,7 @@ function _tkLinkedKeys(tableId, exceptTk){
 // Places qu'un billet peut prendre : places libres + invités inscrits sans billet
 function tkFreeFor(t, exceptTk){ if(!t) return 0; const linked=_tkLinkedKeys(t.id, exceptTk); return (t.capacity-t.guests.length) + t.guests.filter(g=>!linked.has(g)).length; }
 function _tkPlace(tk, tableId, name){
+  tk.atDoor=false;
   tk.guest=name||''; tk.table=''; tk.added=false; tk.guestKey='';
   const t=D.tables[tableId]; if(!t) return true;
   const g=name||('Billet n°'+tkNum(tk.n));
@@ -2402,12 +2403,13 @@ async function tkCheckIn(txt, placeTableId){
   if(tk.scanned) return {status:'dup', title:`Billet n° ${tkNum(tk.n)} déjà utilisé`, msg:'Ce billet est déjà entré : une seule entrée par billet.', tk};
   if(placeTableId){
     if(!_tkPlace(tk, placeTableId, tk.guest)) return {status:'unplaced', title:'Table complète', msg:'Choisissez une autre table.', tk, manual:!p.viaQR};
-    logAction('Billets',`Billet ${tkNum(tk.n)} placé à l'entrée → ${tblName(tkTable(tk))}`,'edit');
+    tk.atDoor=true;   // placé à l'entrée : ne sert pas de modèle aux autres billets du carnet
+    logAction('Billets',`Billet ${tkNum(tk.n)} placé à l'entrée → ${tblName(tkTable(tk))} (choisi par ${userName(String(_tkWho()).replace(/\./g,'_'))||_tkWho()})`,'edit');
     _tkCommit(tk, tkTable(tk));   // enregistrer le placement AVANT la validation du passage
   }
   if(!tkTable(tk)){
     // Les autres billets du carnet sont à une table : on y installe celui-ci automatiquement
-    const cnt={}; tkList().forEach(x=>{ if(x!==tk && x.book===tk.book && tkTable(x)) cnt[x.table]=(cnt[x.table]||0)+1; });
+    const cnt={}; tkList().forEach(x=>{ if(x!==tk && x.book===tk.book && tkTable(x) && !x.atDoor) cnt[x.table]=(cnt[x.table]||0)+1; });
     const cands=Object.keys(cnt).filter(tid=>!tk.cat||(D.tables[tid]&&D.tables[tid].category===tk.cat)).sort((a,b)=>cnt[b]-cnt[a]);
     for(const tid of cands){ if(_tkPlace(tk, tid, tk.guest)){ logAction('Billets',`Billet ${tkNum(tk.n)} placé à l'entrée → ${tblName(tkTable(tk))} (table de son carnet)`,'edit'); _tkCommit(tk, tkTable(tk)); break; } }
   }
@@ -2462,7 +2464,7 @@ function _tkResultHTML(res, ctx){
     free.sort((a,b)=>(b.category===mine)-(a.category===mine)||catOrd.indexOf(a.category)-catOrd.indexOf(b.category)||a.id.localeCompare(b.id,'fr',{numeric:true}));
     body+=`<div style="display:flex;flex-wrap:wrap;gap:.45rem;margin-top:.6rem">
       <select id="tkPlace_${ctx}" style="flex:1;min-width:200px;padding:.45rem;border-radius:6px;background:#0f3460;border:1px solid rgba(212,175,55,.35);color:#e2e8f0;font-size:.85rem">
-        ${free.map(x=>`<option value="${x.id}">${CATS[x.category].emoji} ${tblNameH(x)} — ${tkFreeFor(x)} place(s)</option>`).join('')}</select>
+        <option value="" selected disabled>— Choisissez la table —</option>${free.map(x=>`<option value="${x.id}">${CATS[x.category].emoji} ${tblNameH(x)} — ${tkFreeFor(x)} place(s)</option>`).join('')}</select>
       <button class="btn btn-success" onclick="tkPlaceAndCheck('${tkNum(tk.n)}','${ctx}')">Placer et marquer arrivé</button></div>`; }
   return `<div style="border:2px solid ${col};background:linear-gradient(${col}26,${col}26),#141a2e;border-radius:12px;padding:.9rem 1rem;margin-top:.7rem">
     <div style="font-size:1.15rem;font-weight:700;color:${col}">${ico} ${esc(res.title)}</div>
@@ -2470,7 +2472,8 @@ function _tkResultHTML(res, ctx){
 }
 async function tkPlaceAndCheck(num, ctx){
   _tkAudioUnlock();
-  const sel=document.getElementById('tkPlace_'+ctx); if(!sel||!sel.value) return;
+  const sel=document.getElementById('tkPlace_'+ctx);
+  if(!sel||!sel.value){ notify('Choisissez d\'abord la table de cet invité dans la liste','err'); if(sel) sel.focus(); return; }
   const res=await tkCheckIn(num, sel.value); res.manual=(ctx!=='modal');   // au scanner, le QR a déjà été vérifié
   _tkShow(res, ctx);
 }
