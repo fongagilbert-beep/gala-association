@@ -978,7 +978,7 @@ let currentProdTab = 'boisson', currentNameCat = 'all', nameEditId = null;
 // Exemples : 'gala-association', 'amicale-ivoire', 'gala-soleil'
 const ASSOCIATION_KEY = 'gala-association';
 // Numéro de version : à changer à chaque mise en ligne (année-mois-jour-heure)
-const APP_VERSION = '2026-12-31-1800';
+const APP_VERSION = '2026-12-31-1830';
 
 // ── Super Admin : seul cet email peut modifier les infos d'association ──
 const SUPER_ADMIN_EMAIL = 'fongagilbert@gmail.com';
@@ -1398,7 +1398,7 @@ function renderDashboard() {
   document.getElementById('dashboardStats').innerHTML=`
     <div class="stat-card"><div class="value">${gu}</div><div class="label">Invités enregistrés</div></div>
     <div class="stat-card"><div class="value">${arr}/${gu}</div><div class="label">Invités arrivés</div></div>
-    <div class="stat-card"><div class="value">${fillP}%</div><div class="label">Taux de remplissage</div></div>
+    <div class="stat-card"><div class="value">${fillP}%</div><div class="label">Taux de remplissage</div><div style="font-size:.72rem;opacity:.65;margin-top:.2rem">${gu} / ${cap} places</div></div>
     <div class="stat-card"><div class="value">${eur(revPaid)}</div><div class="label">Recettes encaissées</div></div>
     <div class="stat-card"><div class="value">${eur(revExp)}</div><div class="label">CA potentiel total</div></div>
     <div class="stat-card"><div class="value">${paid}/${ts.length}</div><div class="label">Tables réglées</div></div>
@@ -3433,7 +3433,7 @@ function renderStats(){
   document.getElementById('fullStats').innerHTML=`
     <div class="stat-card"><div class="value">${cap}</div><div class="label">Capacité totale</div></div>
     <div class="stat-card"><div class="value">${gu}</div><div class="label">Invités enregistrés</div></div>
-    <div class="stat-card"><div class="value">${fillP}%</div><div class="label">Remplissage global</div></div>
+    <div class="stat-card"><div class="value">${fillP}%</div><div class="label">Remplissage global</div><div style="font-size:.72rem;opacity:.65;margin-top:.2rem">${gu} / ${cap} places</div></div>
     <div class="stat-card"><div class="value">${eur(revExp)}</div><div class="label">CA potentiel places</div></div>
     <div class="stat-card"><div class="value">${eur(revPaid)}</div><div class="label">CA encaissé places</div></div>
     <div class="stat-card"><div class="value">${eur(prodRev())}</div><div class="label">Recettes produits</div></div>`;
