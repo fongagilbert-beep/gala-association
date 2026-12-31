@@ -183,6 +183,8 @@ body.is-superadmin .comptable-write{display:flex!important;}
 body.role-comptable .comptable-write{display:flex!important;}
 /* Reset : Responsable + SuperAdmin */
 .reset-access{display:none!important;}
+.archive-access{display:none!important;}
+body.is-superadmin .archive-access,body.role-responsable .archive-access{display:inline-block!important;}
 body.is-superadmin .reset-access{display:flex!important;}
 body.role-responsable .reset-access{display:flex!important;}
 /* Badge lecture : caché toujours */
@@ -498,6 +500,7 @@ body.is-authenticated #roleLoginBtns{display:none!important;}
   <div class="card">
     <h2>🚪 Arrivées des invités</h2>
     <div style="display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin-bottom:.4rem">
+      <button class="btn" onclick="printCheckinList()" title="Liste papier table par table, à utiliser si le réseau ou les téléphones lâchent" style="background:rgba(255,255,255,.08);color:var(--text);order:9">🖨️ Liste de secours (papier)</button>
       <button class="btn btn-primary" onclick="openScanner()" style="font-size:1rem;padding:.7rem 1.2rem">📷 Scanner un billet</button>
       <input id="tkManual" inputmode="numeric" placeholder="ou n° du billet" onkeypress="if(event.key==='Enter')tkManualCheck('page')" style="width:150px;background:rgba(255,255,255,.06);border:1px solid rgba(212,175,55,.3);border-radius:8px;padding:.62rem .8rem;color:var(--text);font-size:.9rem">
       <button class="btn" onclick="tkManualCheck('page')" style="background:rgba(255,255,255,.08);color:var(--text)">Valider</button>
@@ -552,6 +555,17 @@ body.is-authenticated #roleLoginBtns{display:none!important;}
     <p style="font-size:.74rem;color:#94a3b8;margin-top:.4rem">Ouvrez un carnet (▸) pour placer chaque billet à une table et noter le nom de l'invité : il est alors inscrit à la table. Un billet non placé pourra aussi être placé au moment du scan.</p>
   </div>
   <div id="tkBooksList"></div>
+</div>
+
+<!-- BILLETS ÉLECTRONIQUES -->
+<div id="etkModal" onclick="if(event.target===this)this.style.display='none'" style="display:none;position:fixed;inset:0;z-index:1400;background:rgba(10,10,25,.85);align-items:center;justify-content:center;padding:1rem">
+  <div style="background:var(--card);border:1px solid rgba(212,175,55,.4);border-radius:14px;max-width:560px;width:100%;max-height:88vh;overflow-y:auto;padding:1.1rem 1.2rem">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:.6rem"><h2 id="etkTitle" style="color:var(--accent);font-size:1.05rem">📲 Billets électroniques</h2>
+      <button onclick="document.getElementById('etkModal').style.display='none'" style="background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);color:#e2e8f0;border-radius:8px;padding:.35rem .7rem;cursor:pointer">✕</button></div>
+    <p style="font-size:.78rem;color:#94a3b8;margin:.4rem 0 .6rem">« Envoyer » prépare l'image du billet avec son QR code. Sur téléphone, choisissez WhatsApp et le contact ; sur ordinateur, l'image est téléchargée et le message est copié, à coller dans WhatsApp.</p>
+    <div id="etkList"></div>
+    <div style="text-align:right;margin-top:.8rem"><button id="etkAll" class="btn btn-ghost btn-sm">⬇︎ Télécharger les 10 images</button></div>
+  </div>
 </div>
 
 <!-- SCANNER DE BILLETS -->
@@ -680,6 +694,8 @@ body.is-authenticated #roleLoginBtns{display:none!important;}
   <div style="text-align:right;margin-top:.7rem">
     <button class="btn btn-primary" onclick="window.print()">🖨️ Imprimer le bilan</button>
     <button class="btn btn-ghost excel-access" onclick="exportExcel()">📊 Exporter Excel</button>
+    <button class="btn btn-ghost excel-access" onclick="printReport()">📄 Rapport de soirée</button>
+    <button class="btn btn-ghost archive-access" onclick="archiveSoiree()">📦 Archiver cette soirée</button>
   </div>
 </div>
 
@@ -943,7 +959,7 @@ function getDefaultDrinks(cat) {
 // ══════════════════════════════════════════════════════════════
 // STATE
 // ══════════════════════════════════════════════════════════════
-let D = { event:defaultEvent(), config:defaultConfig(), tables:{}, products:{}, sales:[], expenses:[], userNames:{}, tickets:{} };
+let D = { event:defaultEvent(), config:defaultConfig(), tables:{}, products:{}, sales:[], expenses:[], userNames:{}, tickets:{}, archives:{} };
 D.tables = mkTables(D.config);
 D.products = mkProducts();
 
@@ -962,7 +978,7 @@ let currentProdTab = 'boisson', currentNameCat = 'all', nameEditId = null;
 // Exemples : 'gala-association', 'amicale-ivoire', 'gala-soleil'
 const ASSOCIATION_KEY = 'gala-association';
 // Numéro de version : à changer à chaque mise en ligne (année-mois-jour-heure)
-const APP_VERSION = '2026-12-31-1545';
+const APP_VERSION = '2026-12-31-1700';
 
 // ── Super Admin : seul cet email peut modifier les infos d'association ──
 const SUPER_ADMIN_EMAIL = 'fongagilbert@gmail.com';
@@ -1026,7 +1042,7 @@ function _diffPaths() {
     if (!_same(D[k], base[k])) upd[k] = _clone(D[k]);
   }
   // Nœuds par élément : une table / un produit à la fois
-  for (const k of ['tables', 'products', 'userNames', 'tickets']) {
+  for (const k of ['tables', 'products', 'userNames', 'tickets', 'archives']) {
     const cur = D[k] || {}, old = base[k] || {};
     for (const id of Object.keys(cur)) if (!_same(cur[id], old[id])) upd[k + '/' + id] = _clone(cur[id]);
     for (const id of Object.keys(old)) if (!(id in cur)) upd[k + '/' + id] = null;
@@ -1038,6 +1054,8 @@ function _diffPaths() {
 function save() {
   try { localStorage.setItem(LS_KEY, JSON.stringify(D)); } catch(e) {}
   if (FIREBASE_READY && fbAuth.currentUser) {
+    // Démarré sans réseau : les données du serveur ne sont pas encore connues, on n'écrase rien
+    if (_lastSynced === null) { notify('📡 Hors ligne : modification gardée sur cet appareil. Refaites-la au retour du réseau si elle n\'apparaît pas.', 'err'); return; }
     const upd = _diffPaths();
     if (!Object.keys(upd).length) return;
     _lastSynced = Object.assign(_clone(_lastSynced || {}), _clone(D), { sales: _lastSynced?.sales });
@@ -1099,6 +1117,7 @@ function applyRemoteData(p) {
     cleanupExcessGuests();
   }
   if(p.defaultDrinks) D.defaultDrinks = p.defaultDrinks;
+  D.archives = (p.archives && typeof p.archives === 'object') ? p.archives : (D.archives || {});
   D.ticketDesign = (p.ticketDesign && typeof p.ticketDesign === 'object') ? p.ticketDesign : (D.ticketDesign || {});
   D.tickets = (p.tickets && typeof p.tickets === 'object') ? p.tickets : (D.tickets || {});
   D.userNames = (p.userNames && typeof p.userNames === 'object') ? p.userNames : (D.userNames || {});
@@ -2229,6 +2248,7 @@ function renderBillets(){
         <label style="font-size:.78rem;color:#94a3b8;white-space:nowrap">Prix <input id="tkP_${b}" type="number" min="0" step="1" value="${Number(list[0].price)>0?list[0].price:''}" placeholder="auto" title="Vide = prix de la place de la table du billet" onchange="tkSetPrice(${b})" style="width:75px;padding:.35rem .4rem;border-radius:6px;background:rgba(255,255,255,.06);border:1px solid rgba(212,175,55,.3);color:#e2e8f0;font-size:.8rem"> €</label>
         <input id="tkH_${b}" value="${esc(holder)}" placeholder="Attribué aux invités de…" title="Invités à qui ce carnet est attribué (ex. Famille Kamga)" onchange="tkSetHolder(${b})" style="width:200px;padding:.35rem .5rem;border-radius:6px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.15);color:#e2e8f0;font-size:.78rem">
         <button class="btn btn-ghost btn-sm" onclick="tkLotPrefill(${list[0].n},${list[list.length-1].n})" title="Placer tout ce carnet à une même table">📍 Tout le carnet</button>
+        <button class="btn btn-ghost btn-sm" onclick="openEtk(${b})" title="Billets électroniques à envoyer par WhatsApp">📲 WhatsApp</button>
         <button class="btn btn-primary btn-sm" onclick="tkPrint(${b})">🖨️ Imprimer</button>
         <button onclick="tkDeleteBook(${b})" title="Supprimer ce carnet" style="background:none;border:none;color:#64748b;cursor:pointer">✕</button>
       </div>
@@ -2354,6 +2374,7 @@ function tkExportPrinter(){
 function _tkCommit(tk, t){
   try { localStorage.setItem(LS_KEY, JSON.stringify(D)); } catch(e) {}
   if(!(FIREBASE_READY && fbAuth.currentUser)) return;
+  if(_lastSynced===null) return;   // démarré hors ligne : l'entrée part par la file d'attente
   const id=tkId(tk.n), upd={};
   upd['tickets/'+id]=_clone(tk);
   if(t){ upd['tables/'+t.id+'/guests']=_clone(t.guests); upd['tables/'+t.id+'/arrived']=_clone(arrivedList(t)); }
@@ -2398,8 +2419,8 @@ async function tkCheckIn(txt, placeTableId){
   }
   if(!tkTable(tk)) return {status:'unplaced', title:`Billet n° ${tkNum(tk.n)} valable${tk.cat&&CATS[tk.cat]?' — '+CATS[tk.cat].label:''}`, msg:tk.cat&&CATS[tk.cat]?`Choisissez une table ${CATS[tk.cat].label} pour l'installer et le marquer arrivé.`:'Choisissez sa table pour le marquer arrivé.', tk, manual:!p.viaQR};
   // Réservation atomique du passage : deux téléphones ne peuvent pas valider le même billet
-  const ts=Date.now(), who=_tkWho();
-  if(FIREBASE_READY && fbAuth.currentUser){
+  const ts=Date.now(), who=_tkWho(), offline=_isOfflineMode();
+  if(FIREBASE_READY && fbAuth.currentUser && !offline){
     try{
       const r=await fbDb.ref(FB_DATA_PATH+'/tickets/'+id+'/scanned').transaction(cur=>cur?undefined:ts);
       if(!r.committed){ const v=r.snapshot&&r.snapshot.val(); tk.scanned=v||tk.scanned||ts;
@@ -2412,8 +2433,9 @@ async function tkCheckIn(txt, placeTableId){
   const t=tkTable(tk);
   logAction('Arrivées',`Billet ${tkNum(tk.n)} scanné : ${tk.guestKey||tk.guest} (${tblName(t)})`,'add');
   _tkCommit(tk, t); renderDashboard();
+  if(offline) _addPending({id, ts, who, table:tk.table||''});
   if(document.getElementById('accueil').classList.contains('active')) renderAccueil();
-  return {status:'ok', title:`Bienvenue ! Billet n° ${tkNum(tk.n)}`, tk, manual:!p.viaQR};
+  return {status:'ok', title:`Bienvenue ! Billet n° ${tkNum(tk.n)}`, tk, manual:!p.viaQR, offline};
 }
 function _tkResultHTML(res, ctx){
   const col={ok:'#48bb78',dup:'#fc8181',bad:'#fc8181',unplaced:'#ed8936'}[res.status];
@@ -2433,6 +2455,7 @@ function _tkResultHTML(res, ctx){
     body+=`<div style="margin-top:.45rem;padding:.5rem .7rem;border-radius:8px;background:rgba(0,0,0,.25);font-size:.92rem;line-height:1.5">
       ${tt?`🪑 Placé à la table <strong style="color:${cfg.textColor}">${cfg.emoji} ${tblNameH(tt)}</strong>`:'🪑 Sans table'}${(tk.guestKey||tk.guest)?` · <strong>${esc(tk.guestKey||tk.guest)}</strong>`:''}<br>
       🕘 Entré à <strong>${_hm(tk.scanned)}</strong>${tk.scannedBy?' · contrôlé par '+esc(userName(String(tk.scannedBy).replace(/\./g,'_'))||tk.scannedBy):''}</div>`; }
+  if(res.offline) body+=`<div style="font-size:.8rem;margin-top:.45rem;color:#fbd38d">📡 Hors ligne : entrée gardée sur cet appareil, envoyée automatiquement au retour du réseau.</div>`;
   if(res.manual&&tk&&res.status!=='bad') body+=`<div style="font-size:.8rem;margin-top:.45rem;color:#e2e8f0">Saisie manuelle : vérifiez que le code imprimé sous le QR est bien <strong style="font-family:monospace;letter-spacing:1px;color:var(--accent)">${tk.code}</strong></div>`;
   if(res.status==='unplaced'&&tk){
     const free=Object.values(D.tables).filter(x=>tkFreeFor(x)>0), catOrd=Object.keys(CATS), mine=tk.cat||'';
@@ -2611,6 +2634,236 @@ function closeScanner(){
   const v=document.getElementById('scanVideo'); if(v) v.srcObject=null;
   document.getElementById('scanModal').style.display='none';
   if(document.getElementById('accueil').classList.contains('active')) renderAccueil();
+}
+
+// ══════════════════════════════════════════════════════════════
+// FENÊTRE D'IMPRESSION COMMUNE (avec bouton de retour)
+// ══════════════════════════════════════════════════════════════
+function _printWin(title, body, css){
+  const w=window.open('','_blank');
+  if(!w){ notify('Autorisez l\'ouverture des fenêtres pour imprimer','err'); return null; }
+  const back="(function(){try{if(window.opener&&!window.opener.closed)window.opener.focus();}catch(e){}window.close();setTimeout(function(){history.length>1?history.back():alert('Fermez cet onglet pour revenir à l\\u2019application.');},300);})()";
+  w.document.open();
+  w.document.write(`<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><style>
+    @page{size:A4;margin:12mm}*{box-sizing:border-box}body{margin:0;font-family:Arial,Helvetica,sans-serif;color:#1a1a2e;font-size:10pt}
+    .bar{padding:10px;text-align:center;background:#1a1a2e;color:#fff}.bar button{font-size:14px;padding:8px 16px;border-radius:8px;border:0;background:#d4af37;color:#1a1a2e;font-weight:700;cursor:pointer;margin:0 4px}
+    .wrap{max-width:186mm;margin:0 auto;padding:6mm 0}h1{font-size:17pt;margin:0 0 1mm}h2{font-size:12.5pt;margin:6mm 0 2mm;color:#8a6d1a;border-bottom:1.5px solid #d4af37;padding-bottom:1mm}
+    .sub{color:#555;font-size:9.5pt}table{width:100%;border-collapse:collapse;margin-top:1.5mm}th,td{border:1px solid #bbb;padding:1.6mm 2mm;text-align:left;vertical-align:top}th{background:#f3ecd6;font-size:9pt}
+    .r{text-align:right}.ok{color:#227a3c;font-weight:700}.due{color:#b45309;font-weight:700}.avoid{page-break-inside:avoid}
+    @media print{.bar{display:none}}${css||''}</style></head><body>
+    <div class="bar"><button onclick="${back}" style="background:#fff">← Retour à l'application</button><button onclick="print()">🖨️ Imprimer</button></div>
+    <div class="wrap">${body}</div></body></html>`);
+  w.document.close();
+  return w;
+}
+const _evHead = () => { const ev=D.event||defaultEvent(); return `<div class="sub">${esc(ev.associationName)} · Soirée de Gala · ${esc(ev.eventDate)} · ${esc(ev.address)}</div>`; };
+
+// ══════════════════════════════════════════════════════════════
+// 1. PLAN B : LISTE DE CONTRÔLE PAPIER POUR L'ACCUEIL
+// ══════════════════════════════════════════════════════════════
+function printCheckinList(){
+  const catOrd=Object.keys(CATS), tks=tkList();
+  const tabs=Object.values(D.tables).filter(t=>t.guests.length||tks.some(x=>x.table===t.id))
+    .sort((a,b)=>catOrd.indexOf(a.category)-catOrd.indexOf(b.category)||a.id.localeCompare(b.id,'fr',{numeric:true}));
+  const now=new Date().toLocaleString('fr-FR');
+  let h=`<h1>Liste de secours — accueil des invités</h1>${_evHead()}<div class="sub">Imprimée le ${now} · à utiliser si le réseau ou les téléphones ne fonctionnent pas : cochez chaque arrivée, puis reportez-les dans l'application.</div>`;
+  if(!tabs.length) h+='<p>Aucun invité ni billet placé pour l\'instant.</p>';
+  tabs.forEach(t=>{ const cfg=CATS[t.category], arr=arrivedList(t), due=dueAmt(t);
+    const rows=t.guests.map((g,i)=>{ const tk=tks.find(x=>x.table===t.id&&x.guestKey===g);
+      return `<tr><td style="width:9mm;text-align:center;font-size:13pt">${arr[i]?'☑':'☐'}</td><td style="width:22mm">${tk?tkNum(tk.n):''}</td><td>${esc(g)}</td><td style="width:34mm">${arr[i]?'déjà arrivé'+(tk&&tk.scanned?' à '+_hm(tk.scanned):''):''}</td></tr>`; }).join('');
+    h+=`<div class="avoid"><h2>${cfg.emoji} ${esc(tblName(t))} <span style="font-weight:400;color:#555;font-size:10pt">— ${cfg.label} · ${t.guests.length}/${t.capacity} places · ${due>0?`<span class="due">reste dû ${esc(eur(due))}</span>`:'<span class="ok">réglée</span>'}</span></h2>
+      <table><thead><tr><th>✓</th><th>N° billet</th><th>Invité</th><th>Remarque</th></tr></thead><tbody>${rows||'<tr><td colspan="4">—</td></tr>'}</tbody></table></div>`;
+  });
+  const free=tks.filter(x=>!tkTable(x));
+  if(free.length){
+    h+=`<div class="avoid"><h2>Billets sans table précise (${free.length})</h2><table><thead><tr><th>✓</th><th>N° billet</th><th>Carnet</th><th>Catégorie</th><th>Attribué à</th><th>Table donnée à l'entrée</th></tr></thead><tbody>`+
+      free.map(x=>`<tr><td style="width:9mm;text-align:center;font-size:13pt">${x.scanned?'☑':'☐'}</td><td>${tkNum(x.n)}</td><td>n°${x.book}</td><td>${esc(tkCatLabel(x))}</td><td>${esc(x.holder||'')}</td><td style="width:40mm"></td></tr>`).join('')+'</tbody></table></div>';
+  }
+  _printWin('Liste de secours — accueil', h);
+  logAction('Arrivées','Impression de la liste de secours','edit');
+}
+
+// ══════════════════════════════════════════════════════════════
+// 2. SCAN SANS INTERNET : file d'attente locale des entrées
+// ══════════════════════════════════════════════════════════════
+const PENDING_KEY='gala_attente_'+ASSOCIATION_KEY;
+function _pending(){ try{ const a=JSON.parse(localStorage.getItem(PENDING_KEY)||'[]'); return Array.isArray(a)?a:[]; }catch(e){ return []; } }
+function _setPending(a){ try{ localStorage.setItem(PENDING_KEY, JSON.stringify(a)); }catch(e){} _updNetBadge(); }
+function _addPending(entry){ const a=_pending().filter(x=>x.id!==entry.id); a.push(entry); _setPending(a); }
+function _isOfflineMode(){ return FIREBASE_READY && (!_online || _lastSynced===null); }
+function _updNetBadge(){
+  const b=document.getElementById('netBadge'); if(!b) return;
+  const n=_pending().length;
+  if(!_online){ b.style.display='block'; b.textContent='📡 Hors ligne — le scan continue'+(n?` · ${n} entrée(s) en attente d'envoi`:'')+'. Ne fermez pas la page si possible.'; }
+  else if(n){ b.style.display='block'; b.textContent=`⏳ Envoi de ${n} entrée(s) enregistrée(s) hors ligne…`; }
+  else b.style.display='none';
+}
+let _replaying=false;
+function _replayPending(){
+  if(_replaying || !FIREBASE_READY || !_online || _lastSynced===null || !fbAuth.currentUser) return;
+  const list=_pending(); if(!list.length){ _updNetBadge(); return; }
+  _replaying=true; let sent=0, conflicts=0;
+  list.forEach(p=>{
+    const tk=(D.tickets||{})[p.id]; if(!tk) return;
+    if(tk.scanned && tk.scanned!==p.ts){ conflicts++; logAction('Arrivées',`⚠️ Billet ${tkNum(tk.n)} scanné hors ligne à ${_hm(p.ts)}, mais déjà entré à ${_hm(tk.scanned)} sur un autre appareil`,'edit'); return; }
+    if(p.table && !tkTable(tk)) _tkPlace(tk, p.table, tk.guest);
+    tk.scanned=p.ts; tk.scannedBy=p.who; _tkSetArrived(tk,true);
+    _tkCommit(tk, tkTable(tk)); sent++;
+    logAction('Arrivées',`Billet ${tkNum(tk.n)} : entrée hors ligne de ${_hm(p.ts)} envoyée`,'add');
+  });
+  _setPending([]); _replaying=false;
+  if(sent) notify(`✅ ${sent} entrée(s) enregistrée(s) hors ligne ont été envoyées`);
+  if(conflicts) notify(`⚠️ ${conflicts} billet(s) avaient aussi été scannés sur un autre appareil : voir le Journal`,'err');
+}
+window.addEventListener('online', ()=>setTimeout(_replayPending,1500));
+// Service worker : l'application s'ouvre même sans réseau (version en ligne toujours prioritaire)
+if('serviceWorker' in navigator && (location.protocol==='https:'||location.hostname==='localhost')){
+  window.addEventListener('load', ()=>{ navigator.serviceWorker.register('./sw.js').catch(()=>{}); });
+}
+
+// ══════════════════════════════════════════════════════════════
+// 3. BILLETS ÉLECTRONIQUES (image à envoyer par WhatsApp)
+// ══════════════════════════════════════════════════════════════
+function _loadImg(src){ return new Promise(r=>{ if(!src) return r(null); const i=new Image(); i.onload=()=>r(i); i.onerror=()=>r(null); i.src=src; }); }
+function _wrapText(cx, text, x, y, maxW, lh){ const words=String(text).split(' '); let line='', yy=y;
+  for(const w of words){ const t=line?line+' '+w:w; if(cx.measureText(t).width>maxW && line){ cx.fillText(line,x,yy); line=w; yy+=lh; } else line=t; }
+  if(line) cx.fillText(line,x,yy); return yy; }
+async function tkImageBlob(tk){
+  const QR=await _loadScript(QRGEN_URL,'qrcode');
+  const ev=D.event||defaultEvent(), t=tkTable(tk), W=1080, H=1740;
+  const c=document.createElement('canvas'); c.width=W; c.height=H; const x=c.getContext('2d');
+  const g=x.createLinearGradient(0,0,0,H); g.addColorStop(0,'#14213d'); g.addColorStop(1,'#1f3160'); x.fillStyle=g; x.fillRect(0,0,W,H);
+  x.textAlign='center'; x.fillStyle='#d4af37'; x.font='bold 64px Arial'; _wrapText(x,String(ev.associationName||'').toUpperCase(),W/2,120,W-120,72);
+  x.fillStyle='#cbd5e1'; x.font='34px Arial'; x.fillText(`Soirée de Gala · ${ev.eventDate} · ${ev.address}`.slice(0,70),W/2,215);
+  // carte blanche avec le QR code
+  x.fillStyle='#ffffff'; const cardY=270, cardH=1000; x.beginPath(); x.roundRect?x.roundRect(110,cardY,W-220,cardH,36):x.rect(110,cardY,W-220,cardH); x.fill();
+  const q=QR(0,'M'); q.addData(tkPayload(tk)); q.make(); const n=q.getModuleCount(), size=640, cell=Math.floor(size/n), qs=cell*n, qx=(W-qs)/2, qy=cardY+60;
+  x.fillStyle='#000'; for(let r=0;r<n;r++) for(let k=0;k<n;k++) if(q.isDark(r,k)) x.fillRect(qx+k*cell,qy+r*cell,cell,cell);
+  x.fillStyle='#555'; x.font='34px monospace'; x.fillText(tk.code, W/2, qy+qs+56);
+  x.fillStyle='#1a1a2e'; x.font='bold 66px Arial'; x.fillText(`BILLET N° ${tkNum(tk.n)}`, W/2, qy+qs+140);
+  x.fillStyle='#8a6d1a'; x.font='bold 44px Arial'; const pr=tkPriceTxt(tk);
+  x.fillText([t?'Table '+tblName(t):(tkCatLabel(tk)?'Table '+tkCatLabel(tk):''), pr].filter(Boolean).join('   ·   '), W/2, qy+qs+205);
+  let y=cardY+cardH+80;
+  x.fillStyle='#ffffff'; x.font='38px Arial';
+  if(tk.guest){ x.fillText(tk.guest, W/2, y); y+=58; }
+  if(tk.holder){ x.fillStyle='#cbd5e1'; x.font='32px Arial'; x.fillText('Carnet attribué aux invités de '+tk.holder, W/2, y); y+=54; }
+  const sp=await _loadImg((D.ticketDesign||{}).sponsorImg);
+  if(sp){ const mh=140, mw=600, k=Math.min(mw/sp.width, mh/sp.height), w=sp.width*k, h=sp.height*k; x.fillStyle='#fff'; x.fillRect((W-w)/2-14,y-6,w+28,h+12); x.drawImage(sp,(W-w)/2,y,w,h); y+=h+40; }
+  x.fillStyle='#94a3b8'; x.font='30px Arial'; x.fillText('Présentez ce QR code à l\'entrée · valable pour une seule entrée', W/2, Math.max(y+40, H-60));
+  return await new Promise(r=>c.toBlob(r,'image/png'));
+}
+function _etkText(tk){ const ev=D.event||defaultEvent(), t=tkTable(tk);
+  return `Bonjour ! Voici votre billet n° ${tkNum(tk.n)} pour la soirée de gala de ${ev.associationName} (${ev.eventDate}, ${ev.address})${t?' — table '+tblName(t):''}. Présentez ce QR code à l'entrée, sur votre téléphone ou imprimé. À bientôt !`; }
+async function tkShareOne(id){
+  const tk=D.tickets[id]; if(!tk) return;
+  let blob; try{ blob=await tkImageBlob(tk); }catch(e){ notify('Impossible de créer l\'image (connexion ?)','err'); return; }
+  const name=`billet-${tkNum(tk.n)}.png`, file=new File([blob],name,{type:'image/png'});
+  if(navigator.canShare && navigator.canShare({files:[file]})){
+    try{ await navigator.share({files:[file], title:'Billet '+tkNum(tk.n), text:_etkText(tk)}); logAction('Billets',`Billet électronique ${tkNum(tk.n)} partagé`,'edit'); return; }catch(e){ if(e&&e.name==='AbortError') return; }
+  }
+  _dl(blob,name); notify('⬇︎ Image du billet téléchargée : envoyez-la par WhatsApp avec le message copié');
+  try{ await navigator.clipboard.writeText(_etkText(tk)); }catch(e){}
+}
+function _dl(blob,name){ const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },1500); }
+async function tkDownloadBook(b){
+  const list=tkList().filter(t=>t.book===b); notify(`Préparation de ${list.length} billets électroniques…`);
+  for(const tk of list){ try{ _dl(await tkImageBlob(tk), `billet-${tkNum(tk.n)}.png`); await new Promise(r=>setTimeout(r,350)); }catch(e){} }
+  logAction('Billets',`Billets électroniques du carnet n°${b} téléchargés`,'edit');
+}
+function openEtk(b){
+  const list=tkList().filter(t=>t.book===b), m=document.getElementById('etkModal');
+  document.getElementById('etkTitle').textContent=`📲 Billets électroniques — carnet n°${b}`;
+  document.getElementById('etkList').innerHTML=list.map(tk=>{ const t=tkTable(tk);
+    return `<div style="display:flex;align-items:center;gap:.6rem;padding:.55rem 0;border-bottom:1px solid rgba(255,255,255,.08)">
+      <div style="flex:1;min-width:0"><strong style="color:var(--accent)">${tkNum(tk.n)}</strong> <span style="font-size:.82rem;color:#cbd5e1">${t?esc(tblName(t)):esc(tkCatLabel(tk)||'non placé')}${tk.guest?' · '+esc(tk.guest):''}${tkPrice(tk)?' · '+esc(tkPriceTxt(tk)):''}</span></div>
+      <button class="btn btn-primary btn-sm" onclick="tkShareOne('${tkId(tk.n)}')">📲 Envoyer</button></div>`; }).join('');
+  document.getElementById('etkAll').onclick=()=>tkDownloadBook(b);
+  m.style.display='flex';
+}
+
+// ══════════════════════════════════════════════════════════════
+// 4. REÇUS ET RELANCES DE PAIEMENT
+// ══════════════════════════════════════════════════════════════
+function _tableHolder(t){ const h=tkList().find(x=>x.table===t.id&&x.holder); return h?h.holder:''; }
+function printReceipt(i){
+  const t=_curTable(); if(!t) return;
+  const l=payList(t), ev=D.event||defaultEvent();
+  const items = i==='all' ? l : [l[i]].filter(Boolean);
+  if(!items.length){ notify('Aucun paiement à reprendre','err'); return; }
+  const num = i==='all' ? `R-${t.id}-RECAP` : `R-${t.id}-${i+1}`;
+  const holder=_tableHolder(t), who=x=>{ const k=String(x.by||'').replace(/\./g,'_'); return userName(k)||x.by||''; };
+  const rows=items.map(x=>`<tr><td>${x.ts?new Date(x.ts).toLocaleDateString('fr-FR'):''}</td><td>${esc(x.mode||'Non précisé')}</td><td>${esc(who(x))}</td><td class="r"><strong>${esc(eur(Number(x.amount)))}</strong></td></tr>`).join('');
+  const tot=items.reduce((s,x)=>s+Number(x.amount||0),0);
+  const body=`<div style="display:flex;justify-content:space-between;align-items:flex-start"><div><h1>REÇU DE PAIEMENT</h1>${_evHead()}</div><div style="text-align:right"><div style="font-size:9pt;color:#555">N° de reçu</div><div style="font-size:13pt;font-weight:700">${num}</div><div class="sub">${new Date().toLocaleDateString('fr-FR')}</div></div></div>
+    <table style="margin-top:6mm"><tr><th style="width:45mm">Reçu de</th><td>${holder?esc(holder):'&nbsp;'}</td></tr><tr><th>Pour</th><td>${CATS[t.category].label} — table ${esc(tblName(t))} (${t.capacity} place${t.capacity>1?'s':''})</td></tr><tr><th>Prix de la table</th><td>${esc(eur(t.price))}</td></tr></table>
+    <h2>${i==='all'?'Paiements reçus':'Paiement reçu'}</h2><table><thead><tr><th>Date</th><th>Mode</th><th>Encaissé par</th><th class="r">Montant</th></tr></thead><tbody>${rows}</tbody>
+    <tfoot><tr><th colspan="3" class="r">${i==='all'?'Total reçu':'Montant'}</th><th class="r">${esc(eur(tot))}</th></tr></tfoot></table>
+    <table style="margin-top:4mm;width:60%;margin-left:40%"><tr><th>Total payé à ce jour</th><td class="r">${esc(eur(paidAmt(t)))}</td></tr><tr><th>Reste à payer</th><td class="r ${dueAmt(t)?'due':'ok'}">${dueAmt(t)?esc(eur(dueAmt(t))):'Table réglée ✓'}</td></tr></table>
+    <div style="display:flex;justify-content:space-between;margin-top:16mm"><div>Pour ${esc(ev.associationName)} :<br><br>Signature : ______________________</div><div style="font-size:8.5pt;color:#777;align-self:flex-end">Document généré par l'application Gestion Soirée Gala</div></div>`;
+  _printWin('Reçu '+num, body);
+  logAction('Gestion tables',`Reçu ${num} imprimé (${tblName(t)})`,'edit');
+}
+function _relanceText(t){ const ev=D.event||defaultEvent();
+  return `Bonjour${_tableHolder(t)?' '+_tableHolder(t):''}, petit rappel amical pour la soirée de gala de ${ev.associationName} (${ev.eventDate}) : pour la table ${tblName(t)}, ${eur(paidAmt(t))} ont déjà été réglés sur ${eur(t.price)}. Il reste ${eur(dueAmt(t))} à régler. Merci d'avance, et à très bientôt !`; }
+function sendRelance(){
+  const t=_curTable(); if(!t) return;
+  if(!dueAmt(t)){ notify('Cette table est réglée'); return; }
+  const txt=_relanceText(t);
+  try{ navigator.clipboard && navigator.clipboard.writeText(txt); }catch(e){}
+  window.open('https://wa.me/?text='+encodeURIComponent(txt),'_blank');
+  logAction('Gestion tables',`Relance de paiement préparée : ${tblName(t)} (${eur(dueAmt(t))})`,'edit');
+  notify('📲 Message de relance prêt (aussi copié) : choisissez le contact dans WhatsApp');
+}
+
+// ══════════════════════════════════════════════════════════════
+// 5. RAPPORT DE FIN DE SOIRÉE ET ARCHIVES
+// ══════════════════════════════════════════════════════════════
+function _depTotal(){ return (D.expenses||[]).filter(e=>!e.corrected).reduce((s,e)=>s+Number(e.amount||0),0); }
+function soireeSummary(){
+  const T=Object.values(D.tables), tks=tkList(), ev=D.event||defaultEvent();
+  const paid=T.reduce((s,t)=>s+paidAmt(t),0), exp=T.reduce((s,t)=>s+t.price,0), prod=prodRev(), dep=_depTotal();
+  const insc=T.reduce((s,t)=>s+t.guests.length,0), arr=T.reduce((s,t)=>s+arrivedList(t).filter(Boolean).length,0), places=T.reduce((s,t)=>s+t.capacity,0);
+  return { at:Date.now(), name:ev.associationName, date:ev.eventDate, lieu:ev.address,
+    recettesTables:paid, attenduTables:exp, ventes:prod, depenses:dep, resultat:paid+prod-dep,
+    places, inscrits:insc, arrives:arr, tables:T.length, tablesReglees:T.filter(isPaid).length,
+    billets:tks.length, billetsScannes:tks.filter(t=>t.scanned).length };
+}
+function printReport(){
+  const S=soireeSummary(), T=Object.values(D.tables), tks=tkList(), catOrd=Object.keys(CATS);
+  const k=(v,l,c)=>`<div style="border:1px solid #d4af37;border-radius:3mm;padding:3mm;text-align:center"><div style="font-size:15pt;font-weight:700;color:${c||'#1a1a2e'}">${v}</div><div style="font-size:8.5pt;color:#555">${l}</div></div>`;
+  const pct=(a,b)=>b?Math.round(a/b*100)+' %':'—';
+  let h=`<h1>Rapport de la soirée</h1>${_evHead()}<div class="sub">Établi le ${new Date().toLocaleString('fr-FR')}</div>
+  <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:3mm;margin-top:5mm">
+    ${k(esc(eur(S.recettesTables)),'Encaissé sur les tables')}${k(esc(eur(S.ventes)),'Ventes bar et grillades')}${k(esc(eur(S.depenses)),'Dépenses')}${k(esc(eur(S.resultat)),'Résultat net',S.resultat>=0?'#227a3c':'#b91c1c')}
+    ${k(S.arrives+' / '+S.inscrits,'Invités arrivés / inscrits')}${k(pct(S.inscrits,S.places),'Taux de remplissage')}${k(S.tablesReglees+' / '+S.tables,'Tables réglées')}${k(S.billetsScannes+' / '+S.billets,'Billets scannés')}
+  </div>`;
+  h+=`<h2>Recettes des tables par catégorie</h2><table><thead><tr><th>Catégorie</th><th class="r">Tables</th><th class="r">Places occupées</th><th class="r">Encaissé</th><th class="r">Attendu</th><th class="r">Reste dû</th></tr></thead><tbody>`+
+    catOrd.map(c=>{ const ts=T.filter(t=>t.category===c); if(!ts.length) return ''; const p=ts.reduce((s,t)=>s+paidAmt(t),0), e=ts.reduce((s,t)=>s+t.price,0), g=ts.reduce((s,t)=>s+t.guests.length,0), cap=ts.reduce((s,t)=>s+t.capacity,0);
+      return `<tr><td>${CATS[c].emoji} ${CATS[c].label}</td><td class="r">${ts.length}</td><td class="r">${g} / ${cap}</td><td class="r">${esc(eur(p))}</td><td class="r">${esc(eur(e))}</td><td class="r ${e-p>0?'due':''}">${esc(eur(Math.max(0,e-p)))}</td></tr>`; }).join('')+'</tbody></table>';
+  const unpaid=T.filter(t=>t.guests.length&&dueAmt(t)>0);
+  if(unpaid.length) h+=`<h2>Tables restant à régler (${unpaid.length})</h2><table><thead><tr><th>Table</th><th>Attribuée à</th><th class="r">Payé</th><th class="r">Reste dû</th></tr></thead><tbody>`+unpaid.map(t=>`<tr><td>${esc(tblName(t))}</td><td>${esc(_tableHolder(t))}</td><td class="r">${esc(eur(paidAmt(t)))}</td><td class="r due">${esc(eur(dueAmt(t)))}</td></tr>`).join('')+'</tbody></table>';
+  const prods=Object.values(D.products).filter(p=>p.sold>0).sort((a,b)=>b.sold*b.price-a.sold*a.price);
+  if(prods.length) h+=`<h2>Ventes au bar et aux grillades</h2><table><thead><tr><th>Produit</th><th class="r">Vendus</th><th class="r">Prix</th><th class="r">Recette</th></tr></thead><tbody>`+prods.map(p=>`<tr><td>${esc(p.name)}</td><td class="r">${p.sold}</td><td class="r">${esc(eur(p.price))}</td><td class="r">${esc(eur(p.sold*p.price))}</td></tr>`).join('')+'</tbody></table>';
+  const sc=tks.filter(t=>t.scanned); if(sc.length){ const byH={}; sc.forEach(t=>{ const d=new Date(t.scanned), key=String(d.getHours()).padStart(2,'0')+'h'; byH[key]=(byH[key]||0)+1; });
+    const mx=Math.max(...Object.values(byH)); h+=`<h2>Arrivées par heure (billets scannés)</h2><table><tbody>`+Object.keys(byH).sort().map(kk=>`<tr><td style="width:18mm">${kk}</td><td><div style="height:4mm;width:${Math.round(byH[kk]/mx*100)}%;background:#d4af37;-webkit-print-color-adjust:exact;print-color-adjust:exact"></div></td><td class="r" style="width:16mm">${byH[kk]}</td></tr>`).join('')+'</tbody></table>'; }
+  const deps=(D.expenses||[]).filter(e=>!e.corrected); if(deps.length) h+=`<h2>Dépenses</h2><table><thead><tr><th>Libellé</th><th class="r">Montant</th></tr></thead><tbody>`+deps.map(e=>`<tr><td>${esc(e.label)}</td><td class="r">${esc(eur(Number(e.amount)))}</td></tr>`).join('')+`</tbody><tfoot><tr><th class="r">Total</th><th class="r">${esc(eur(S.depenses))}</th></tr></tfoot></table>`;
+  const todayId='s'+new Date().toISOString().slice(0,10).replace(/-/g,'');
+  const arch=Object.entries(D.archives||{}).filter(([id])=>id!==todayId).map(([,a])=>a).sort((a,b)=>a.at-b.at);
+  h+=`<h2>Comparaison avec les soirées archivées</h2>`+(arch.length?`<table><thead><tr><th>Soirée</th><th class="r">Invités arrivés</th><th class="r">Tables</th><th class="r">Ventes</th><th class="r">Dépenses</th><th class="r">Résultat</th></tr></thead><tbody>`+
+    [...arch, Object.assign({}, S, {cur:true})].map(a=>`<tr${a.cur?' style="font-weight:700;background:#fdf8e8"':''}><td>${esc(a.date||'')} — ${esc(a.name||'')}${a.cur?' (cette soirée)':''}</td><td class="r">${a.arrives} / ${a.inscrits}</td><td class="r">${esc(eur(a.recettesTables))}</td><td class="r">${esc(eur(a.ventes))}</td><td class="r">${esc(eur(a.depenses))}</td><td class="r">${esc(eur(a.resultat))}</td></tr>`).join('')+'</tbody></table>'
+    :'<p class="sub">Aucune autre soirée archivée pour l\'instant. Cliquez sur « 📦 Archiver cette soirée » à la fin de chaque gala pour pouvoir comparer les années.</p>');
+  h+=`<div style="margin-top:14mm;display:flex;justify-content:space-between"><div>Le Trésorier : ____________________</div><div>Le Président : ____________________</div></div>`;
+  _printWin('Rapport de soirée — '+(S.name||''), h);
+  logAction('Bilan','Rapport de soirée imprimé','edit');
+}
+function archiveSoiree(silent){
+  if(!silent && !canWrite('config')){ notify('🔒 Accès insuffisant','err'); return; }
+  const S=soireeSummary(); if(!D.archives) D.archives={};
+  const id='s'+new Date(S.at).toISOString().slice(0,10).replace(/-/g,'');
+  if(!silent && D.archives[id] && !confirm('Cette soirée a déjà été archivée aujourd\'hui. Mettre l\'archive à jour avec les chiffres actuels ?')) return;
+  D.archives[id]=S; save();
+  logAction('Bilan',`Soirée archivée (${S.date||''}) : résultat ${eur(S.resultat)}`,'add');
+  if(!silent) notify('📦 Soirée archivée : elle apparaîtra dans la comparaison du rapport');
 }
 
 function toggleArrived(id,i){
@@ -2801,7 +3054,11 @@ function renderPayments(t){
   h+=l.map((x,i)=>`<div style="display:flex;align-items:center;gap:.4rem;font-size:.78rem;padding:.25rem 0;border-bottom:1px solid rgba(255,255,255,.06)">
     <span style="color:#94a3b8;min-width:70px">${x.ts?new Date(x.ts).toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit'}):''}</span>
     <span style="flex:1">${esc(x.mode||'Non précisé')}</span><strong>${eur(Number(x.amount))}</strong>
+    <button onclick="printReceipt(${i})" title="Imprimer le reçu de ce paiement" style="background:none;border:none;cursor:pointer">🧾</button>
     <button onclick="payDel(${i})" title="Supprimer ce paiement" style="background:none;border:none;color:#fc8181;cursor:pointer">✕</button></div>`).join('');
+  if(l.length||due>0) h+=`<div style="display:flex;flex-wrap:wrap;gap:.35rem;margin-top:.45rem">
+    ${l.length?`<button class="btn btn-ghost btn-sm" onclick="printReceipt('all')">🧾 Reçu récapitulatif</button>`:''}
+    ${due>0?`<button class="btn btn-ghost btn-sm" onclick="sendRelance()" title="Message de rappel prêt à envoyer par WhatsApp">📲 Relance WhatsApp</button>`:''}</div>`;
   if(due>0) h+=`<div style="display:flex;flex-wrap:wrap;gap:.35rem;align-items:center;margin-top:.5rem">
     <input type="number" id="payAmount" min="0" step="10" value="${due}" aria-label="Montant" style="${inp};width:90px;text-align:right">
     <span style="font-size:.78rem">€</span>
@@ -3572,7 +3829,9 @@ function _doReset() {
     const savedEvent = D.event || defaultEvent(); // conserver les infos événement
     const savedNames = D.userNames || {};          // conserver les noms des comptes
     const savedDesign = D.ticketDesign || {};      // conserver l'image du sponsor
-    D = {event:savedEvent, config:defaultConfig(), tables:{}, products:{}, sales:[], expenses:[], userNames:savedNames, tickets:{}, ticketDesign:savedDesign};
+    try { archiveSoiree(true); } catch(e) {}      // la soirée qui se termine est archivée automatiquement
+    const savedArchives = D.archives || {};        // conserver les soirées archivées
+    D = {event:savedEvent, config:defaultConfig(), tables:{}, products:{}, sales:[], expenses:[], userNames:savedNames, tickets:{}, ticketDesign:savedDesign, archives:savedArchives};
     D.tables = mkTables(D.config); D.products = mkProducts();
     renderHeader();
     try { localStorage.setItem(LS_KEY, JSON.stringify(D)); } catch(e) {}
@@ -3645,6 +3904,8 @@ function showWelcome(role) {
 function goWelcome() { showWelcome(currentRole); }
 function enterApp() {
   const ws = document.getElementById('welcomeSession'); if (ws) ws.style.display = 'none';
+  // Préparer le lecteur de QR à l'avance : il restera disponible même sans réseau
+  try { if (canScan()) _loadScript(JSQR_URL,'jsQR').catch(()=>{}); } catch(e) {}
   showSection('dashboard');
 }
 function setRole(role) {
@@ -3825,6 +4086,7 @@ function startDataListener() {
       applyRemoteData(remote);
       try { localStorage.setItem(LS_KEY, JSON.stringify(D)); } catch(e) {}
     }
+    setTimeout(_replayPending, 300);
     // Regrouper les rafraîchissements (plusieurs ventes à la suite = 1 seul affichage)
     clearTimeout(_renderTimer);
     _renderTimer = setTimeout(() => {
@@ -3858,7 +4120,8 @@ if (FIREBASE_READY) {
     _online = snap.val() === true;
     if (_firstConn && !_online) { _firstConn = false; return; } // état initial : pas encore connecté
     _firstConn = false;
-    netBadge.style.display = _online ? 'none' : 'block';
+    _updNetBadge();
+    if (_online) setTimeout(_replayPending, 800);
   });
 
   // Si la vérification de session tarde (réseau lent), le dire au lieu de laisser un écran muet
@@ -3869,6 +4132,7 @@ if (FIREBASE_READY) {
   fbAuth.onAuthStateChanged(user => {
     if (user) {
       // ── UTILISATEUR CONNECTÉ ──
+      if (_lastSynced === null) { try { load(); } catch(e) {} }   // données de cet appareil en attendant le serveur (ou sans réseau)
       startDataListener();
       hideLogin();
       document.getElementById('userBar').style.display = 'flex';
