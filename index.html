@@ -962,7 +962,7 @@ let currentProdTab = 'boisson', currentNameCat = 'all', nameEditId = null;
 // Exemples : 'gala-association', 'amicale-ivoire', 'gala-soleil'
 const ASSOCIATION_KEY = 'gala-association';
 // Numéro de version : à changer à chaque mise en ligne (année-mois-jour-heure)
-const APP_VERSION = '2026-12-31-0100';
+const APP_VERSION = '2026-12-31-1545';
 
 // ── Super Admin : seul cet email peut modifier les infos d'association ──
 const SUPER_ADMIN_EMAIL = 'fongagilbert@gmail.com';
@@ -2390,6 +2390,12 @@ async function tkCheckIn(txt, placeTableId){
     const cands=Object.keys(cnt).filter(tid=>!tk.cat||(D.tables[tid]&&D.tables[tid].category===tk.cat)).sort((a,b)=>cnt[b]-cnt[a]);
     for(const tid of cands){ if(_tkPlace(tk, tid, tk.guest)){ logAction('Billets',`Billet ${tkNum(tk.n)} placé à l'entrée → ${tblName(tkTable(tk))} (table de son carnet)`,'edit'); _tkCommit(tk, tkTable(tk)); break; } }
   }
+  if(!tkTable(tk)){
+    // La table de son carnet est pleine : on le dit clairement
+    const sib=tkList().filter(x=>x!==tk && x.book===tk.book && tkTable(x)).map(x=>tkTable(x));
+    const full=[...new Set(sib)].filter(t=>tkFreeFor(t,tk)<=0);
+    if(full.length) return {status:'unplaced', title:`Billet n° ${tkNum(tk.n)} valable${tk.cat&&CATS[tk.cat]?' — '+CATS[tk.cat].label:''}`, msg:`La table ${full.map(t=>tblName(t)).join(', ')} de son carnet est complète (${full[0].guests.length}/${full[0].capacity}) : choisissez une autre table pour l'installer.`, tk, manual:!p.viaQR};
+  }
   if(!tkTable(tk)) return {status:'unplaced', title:`Billet n° ${tkNum(tk.n)} valable${tk.cat&&CATS[tk.cat]?' — '+CATS[tk.cat].label:''}`, msg:tk.cat&&CATS[tk.cat]?`Choisissez une table ${CATS[tk.cat].label} pour l'installer et le marquer arrivé.`:'Choisissez sa table pour le marquer arrivé.', tk, manual:!p.viaQR};
   // Réservation atomique du passage : deux téléphones ne peuvent pas valider le même billet
   const ts=Date.now(), who=_tkWho();
@@ -2417,6 +2423,11 @@ function _tkResultHTML(res, ctx){
   if(res.status==='ok'&&t){ const due=dueAmt(t), cfg=CATS[t.category];
     body=`<div style="font-size:1.05rem;margin-top:.35rem"><strong>${esc(tk.guestKey||tk.guest)}</strong></div>
       <div style="font-size:.9rem;color:${cfg.textColor};margin-top:.2rem">${cfg.emoji} Table ${tblNameH(t)}</div>
+      ${(()=>{ const arr=arrivedList(t).filter(Boolean).length, cap=t.capacity, pct=Math.min(100,Math.round(arr/Math.max(1,cap)*100));
+        return arr>=cap
+          ? `<div style="margin-top:.45rem;padding:.45rem .7rem;border-radius:8px;background:rgba(72,187,120,.2);border:1px solid rgba(72,187,120,.6);font-weight:700;color:#9ae6b4">🎉 Table ${tblNameH(t)} au complet (${arr} / ${cap})</div>`
+          : `<div style="margin-top:.45rem;font-size:.9rem">🪑 Table ${tblNameH(t)} : <strong>${arr} / ${cap} arrivés</strong> — encore ${cap-arr} attendu(s)
+             <div style="height:6px;border-radius:3px;background:rgba(255,255,255,.12);margin-top:.3rem;overflow:hidden"><div style="height:100%;width:${pct}%;background:#48bb78"></div></div></div>`; })()}
       <div style="font-size:.85rem;margin-top:.3rem">${due>0?`<span style="color:#ed8936;font-weight:700">⚠️ Reste dû sur la table : ${eur(due)}</span> ${canWrite('gestion')?`<button onclick="${ctx==='modal'?'closeScanner();':''}openModal('${t.id}')" style="margin-left:.3rem;padding:.3rem .6rem;border-radius:16px;border:1px solid rgba(237,137,54,.6);background:rgba(237,137,54,.12);color:#ed8936;cursor:pointer">💶 Encaisser</button>`:'<span style="font-size:.8rem;color:#e2e8f0">— prévenez un Responsable pour l\'encaissement</span>'}`:'<span style="color:#48bb78">Table réglée</span>'}</div>`; }
   if(res.status==='dup'&&tk){ const tt=tkTable(tk), cfg=tt&&CATS[tt.category];
     body+=`<div style="margin-top:.45rem;padding:.5rem .7rem;border-radius:8px;background:rgba(0,0,0,.25);font-size:.92rem;line-height:1.5">
